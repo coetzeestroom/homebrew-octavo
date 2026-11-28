@@ -1,8 +1,8 @@
 class HerdrDesktop < Formula
   desc "Desktop app for the Herdr web UI"
   homepage "https://github.com/alecuba16/herdr-webui"
-  url "https://github.com/alecuba16/herdr-webui/releases/download/v0.7.56/herdr-webui-linux-x86_64.tar.gz"
-  sha256 "09e779c23935c3d5dd96973f15278dfb8a8396697ac1df07132e4df27e27d359"
+  url "https://github.com/alecuba16/herdr-webui/releases/download/v0.7.58/herdr-webui-linux-x86_64.tar.gz"
+  sha256 "a1c4bf8e238c0817919145dc9faf7839c8824f47da367809fe092485d7bd4a36"
   license "MIT"
 
   livecheck do
