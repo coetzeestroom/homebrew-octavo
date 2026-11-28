@@ -3,8 +3,8 @@ class HermesWebuiDesktop < Formula
 
   desc "Desktop window for the Hermes WebUI"
   homepage "https://github.com/nesquena/hermes-webui"
-  url "https://github.com/nesquena/hermes-webui/archive/refs/tags/v0.52.724.tar.gz"
-  sha256 "aeb15d0896c1c64e79b53e19d677220fd86b670feb18004fb31d9f8c2c123abd"
+  url "https://github.com/nesquena/hermes-webui/archive/refs/tags/v0.52.741.tar.gz"
+  sha256 "742fd530cf453ca9d2fc2edfe12a528557a6448f4e8af514c871ad173481b492"
   license "MIT"
 
   livecheck do
