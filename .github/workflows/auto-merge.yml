@@ -24,7 +24,6 @@ jobs:
             exit 1
           }
 
-          blocked=0
           ready_prs=()
           while IFS=$'\t' read -r number title; do
             [[ -z "${number}" ]] && continue
@@ -57,17 +56,11 @@ jobs:
               ))
             ' <<<"${pr}" >/dev/null; then
               echo "PR #${number} (${title}) has missing, pending, cancelled, or failing checks."
-              blocked=1
               continue
             fi
 
             ready_prs+=("${number}"$'\t'"${head_sha}")
           done <<<"${prs}"
-
-          if [[ "${blocked}" == "1" ]]; then
-            echo "Automerge skipped: at least one open PR does not have fully passing checks."
-            exit 0
-          fi
 
           for ready_pr in "${ready_prs[@]}"; do
             IFS=$'\t' read -r number head_sha <<<"${ready_pr}"
