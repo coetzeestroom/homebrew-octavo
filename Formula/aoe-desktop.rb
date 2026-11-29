@@ -45,15 +45,16 @@ class AoeDesktop < Formula
 
     # Linker ordering: Homebrew's newer pango/libsecret/glib (installed as a
     # transitive dep of `aoe` -> vips -> imagemagick) mixes into the Tauri
-    # binary and fails to link (undefined references like pango_font_description_*,
-    # g_variant_builder_init_static). Force resolution of GTK/pango/glib from the
-    # system packages (apt) BEFORE any Homebrew paths so the correct symbols are
-    # provided. Dropping HOMEBREW_LIBRARY_PATHS stops the superenv compiler
-    # wrapper from prepending Homebrew's lib dir ahead of the system one.
-    ENV.delete("HOMEBREW_LIBRARY_PATHS")
+    # binary. Homebrew's libpangoft2-1.0.so.0 (1.58) is picked up, but its
+    # companion libpango-1.0 is not emitted on the link line, leaving symbols
+    # like pango_font_description_get_features and g_variant_builder_init_static
+    # unresolved. Force the system library search path first and explicitly link
+    # the companion libraries so every reference resolves.
     ENV["LIBRARY_PATH"] = "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
     ENV["LDFLAGS"] = "-L/usr/lib/x86_64-linux-gnu"
-    ENV["RUSTFLAGS"] = "-C link-arg=-L/usr/lib/x86_64-linux-gnu"
+    ENV["RUSTFLAGS"] = "-C link-arg=-lpango-1.0 " \
+                       "-C link-arg=-lgobject-2.0 " \
+                       "-C link-arg=-lglib-2.0"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
