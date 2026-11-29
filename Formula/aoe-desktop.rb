@@ -39,13 +39,14 @@ class AoeDesktop < Formula
     # Pake shells out to `rustc`/`cargo`. Ensure the toolchain directories (and
     # the system bin dirs used by the apt-provided Rust) are visible even when
     # Homebrew's superenv strips them from the build PATH.
+    # Prepend /usr/bin and /bin so the apt-provided rustc/cargo (installed by the
+    # pake-build CI action) take priority over rustup proxy scripts in ~/.cargo/bin.
+    ENV.prepend_path "PATH", "/usr/bin"
+    ENV.prepend_path "PATH", "/bin"
     ENV.prepend_path "PATH", which("cargo").dirname.to_s
     ENV["CARGO_HOME"] = "#{buildpath}/.cargo"
     ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
     ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
-
-    # Debug: show PATH and rustc location
-    system "sh", "-c", "echo 'PATH='\"$PATH\"; which rustc; rustc --version; which cargo; cargo --version"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
