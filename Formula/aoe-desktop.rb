@@ -50,11 +50,15 @@ class AoeDesktop < Formula
     # like pango_font_description_get_features and g_variant_builder_init_static
     # unresolved. Force the system library search path first and explicitly link
     # the companion libraries so every reference resolves.
+    # Set system pkg-config search path so Tauri's build.rs picks up system .pc
+    ENV["PKG_CONFIG_PATH"] = "/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
     ENV["LIBRARY_PATH"] = "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
-    ENV["LDFLAGS"] = "-L/usr/lib/x86_64-linux-gnu"
+    ENV["LDFLAGS"] = "-L/usr/lib/x86_64-linux-gnu -lpango-1.0 -lgobject-2.0 -lglib-2.0 -lsecret-1"
+    # Also pass via RUSTFLAGS in case cargo respects it
     ENV["RUSTFLAGS"] = "-C link-arg=-lpango-1.0 " \
                        "-C link-arg=-lgobject-2.0 " \
-                       "-C link-arg=-lglib-2.0"
+                       "-C link-arg=-lglib-2.0 " \
+                       "-C link-arg=-lsecret-1"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
