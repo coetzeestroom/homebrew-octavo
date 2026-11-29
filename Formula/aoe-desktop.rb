@@ -44,6 +44,9 @@ class AoeDesktop < Formula
     ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
     ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
 
+    # Debug: show PATH and rustc location
+    system "sh", "-c", "echo 'PATH='\"$PATH\"; which rustc; rustc --version; which cargo; cargo --version"
+
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
            "--identifier", "com.aoe.desktop",
