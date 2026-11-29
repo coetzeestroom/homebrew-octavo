@@ -10,9 +10,9 @@ class AoeDesktop < Formula
     strategy :github_latest
   end
 
-  depends_on "aoe"
   depends_on "pake" => :build
   depends_on "rust" => :build
+  depends_on "aoe"
   depends_on :linux
   depends_on "node"
 
