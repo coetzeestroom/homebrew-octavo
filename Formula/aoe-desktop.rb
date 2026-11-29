@@ -42,6 +42,14 @@ class AoeDesktop < Formula
     ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
     ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
 
+    # Pake shells out to `rustc`/`cargo`. Ensure the toolchain directories (and
+    # the system bin dirs used by the apt-provided Rust) are visible even when
+    # Homebrew's superenv strips them from the build PATH.
+    ENV["PATH"] = [which("cargo").dirname.to_s,
+                   "/usr/bin",
+                   "/bin",
+                   ENV["PATH"]].join(File::PATH_SEPARATOR)
+
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
            "--identifier", "com.aoe.desktop",
