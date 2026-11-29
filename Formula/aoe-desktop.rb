@@ -52,7 +52,9 @@ class AoeDesktop < Formula
     # is only in the system path, so both are searched. Explicitly link the
     # companion libraries with --no-as-needed so Ubuntu's default --as-needed
     # doesn't drop them.
-    ENV["PKG_CONFIG_LIBDIR"] = "#{HOMEBREW_PREFIX}/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+    ENV["PKG_CONFIG_LIBDIR"] = "#{HOMEBREW_PREFIX}/lib/pkgconfig:" \
+                               "/usr/lib/x86_64-linux-gnu/pkgconfig:" \
+                               "/usr/lib/pkgconfig:/usr/share/pkgconfig"
     ENV["LIBRARY_PATH"] = "#{HOMEBREW_PREFIX}/lib:/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
     ENV["RUSTFLAGS"] = "-C link-arg=-Wl,--no-as-needed " \
                        "-C link-arg=-lpango-1.0 " \
