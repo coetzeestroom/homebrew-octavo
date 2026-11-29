@@ -40,7 +40,8 @@ runs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
           build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev \
-          libayatana-appindicator3-dev librsvg2-dev libxdo-dev rustc cargo
+          libayatana-appindicator3-dev librsvg2-dev libxdo-dev rustc cargo \
+          libpango1.0-dev libsecret-1-dev
         sudo mkdir -p "$HOME/.cargo"
         sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo"
 
