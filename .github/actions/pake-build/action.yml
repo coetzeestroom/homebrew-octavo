@@ -44,18 +44,6 @@ runs:
         sudo mkdir -p "$HOME/.cargo"
         sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo"
 
-    - name: Install Rust toolchain for Pake builds
-      shell: bash
-      run: |
-        # Pake compiles a Tauri app whose Cargo.lock uses lock file format v4,
-        # which needs Rust >= 1.78. Ubuntu 24.04's apt rustc/cargo are too old, so
-        # install the pinned toolchain (per the target project's rust-toolchain.toml,
-        # currently 1.100.0) via rustup. This must happen before the Homebrew build:
-        # brew's Linux sandbox denies writes to ~/.rustup, which would make the
-        # rustup proxy fail, so the toolchain must already be installed.
-        rustup toolchain install 1.100.0 --profile minimal
-        rustup default 1.100.0
-
     - name: Install formula from source
       shell: bash
       run: HOMEBREW_NO_AUTO_UPDATE=1 brew install --build-from-source coetzeestroom/octavo/${{ inputs.formula }}
