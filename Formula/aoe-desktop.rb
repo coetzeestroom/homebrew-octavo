@@ -48,10 +48,12 @@ class AoeDesktop < Formula
     # binary and fails to link (undefined references like pango_font_description_*,
     # g_variant_builder_init_static). Force resolution of GTK/pango/glib from the
     # system packages (apt) BEFORE any Homebrew paths so the correct symbols are
-    # provided.
-    ENV.prepend "LDFLAGS", "-L/usr/lib/x86_64-linux-gnu"
-    ENV.prepend "LIBRARY_PATH", "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
-    ENV.prepend "RUSTFLAGS", "-L native=/usr/lib/x86_64-linux-gnu"
+    # provided. Dropping HOMEBREW_LIBRARY_PATHS stops the superenv compiler
+    # wrapper from prepending Homebrew's lib dir ahead of the system one.
+    ENV.delete("HOMEBREW_LIBRARY_PATHS")
+    ENV["LIBRARY_PATH"] = "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
+    ENV["LDFLAGS"] = "-L/usr/lib/x86_64-linux-gnu"
+    ENV["RUSTFLAGS"] = "-C link-arg=-L/usr/lib/x86_64-linux-gnu"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
