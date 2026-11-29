@@ -27,6 +27,14 @@ class AoeDesktop < Formula
 
   def install
     ENV["PKG_CONFIG"] = system_pkg_config
+    # Search Homebrew's pkgconfig first so pake/Tauri links a consistent pango
+    # 1.58 stack (libpangoft2 + libpango-1.0 + glib) instead of mixing Homebrew's
+    # newer libpangoft2 with the system libpango; webkit2gtk-4.1 is only in the
+    # system path, so both are searched. This must be set before the preflight
+    # check below, which verifies the system modules are present.
+    ENV["PKG_CONFIG_LIBDIR"] = "#{HOMEBREW_PREFIX}/lib/pkgconfig:" \
+                               "/usr/lib/x86_64-linux-gnu/pkgconfig:" \
+                               "/usr/lib/pkgconfig:/usr/share/pkgconfig"
     ENV["PKG_CONFIG_PATH"] = ""
     odie "pkg-config not found." if system_pkg_config.nil?
     missing = %w[gtk+-3.0 javascriptcoregtk-4.1 libsoup-3.0 librsvg-2.0 openssl webkit2gtk-4.1].reject do |m|
@@ -42,19 +50,10 @@ class AoeDesktop < Formula
     # Linux sandbox. Keep pake's Cargo target out of the installed `pake` keg.
     ENV.prepend_path "PATH", which("cargo").dirname.to_s
 
-    # Linker ordering: Homebrew's newer pango/libsecret/glib (installed as a
-    # transitive dep of `aoe` -> vips -> imagemagick) mixes into the Tauri
-    # binary. Homebrew's libpangoft2-1.0.so.0 (1.58) is picked up, but its
-    # companion libpango-1.0 is not emitted on the link line, leaving symbols
-    # like pango_font_description_get_features and g_variant_builder_init_static
-    # unresolved. Resolve the whole GTK/pango/glib stack consistently from
-    # Homebrew (all 1.58) by searching Homebrew's pkgconfig first; webkit2gtk-4.1
-    # is only in the system path, so both are searched. Explicitly link the
-    # companion libraries with --no-as-needed so Ubuntu's default --as-needed
-    # doesn't drop them.
-    ENV["PKG_CONFIG_LIBDIR"] = "#{HOMEBREW_PREFIX}/lib/pkgconfig:" \
-                               "/usr/lib/x86_64-linux-gnu/pkgconfig:" \
-                               "/usr/lib/pkgconfig:/usr/share/pkgconfig"
+    # Explicitly link the pango/glib/secret companion libraries with
+    # --no-as-needed so Ubuntu's default --as-needed doesn't drop them, which
+    # otherwise leaves pango_font_description_* and g_variant_builder_init_static
+    # unresolved.
     ENV["LIBRARY_PATH"] = "#{HOMEBREW_PREFIX}/lib:/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
     ENV["RUSTFLAGS"] = "-C link-arg=-Wl,--no-as-needed " \
                        "-C link-arg=-lpango-1.0 " \
