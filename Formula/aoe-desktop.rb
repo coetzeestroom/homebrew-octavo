@@ -11,6 +11,7 @@ class AoeDesktop < Formula
   end
 
   depends_on "pake" => :build
+  depends_on "rust" => :build
   depends_on "aoe"
   depends_on :linux
   depends_on "node"
@@ -36,14 +37,21 @@ class AoeDesktop < Formula
     odie "Rust toolchain not found." if which("cargo").nil? || which("rustc").nil?
 
     ENV["CARGO_TARGET_DIR"] = (buildpath/"pake-target").to_s
-    # Pake shells out to `rustc`/`cargo`. The CI action installs Rust 1.100.0
-    # via rustup before brew install. Because brew's Linux sandbox denies writes
-    # to ~/.rustup, the toolchain must already be present. Point pake to the
-    # user's real home (where rustup was installed) and use buildpath for
-    # CARGO_HOME so it doesn't interfere with the installed keg.
-    ENV["CARGO_HOME"] = "#{buildpath}/.cargo"
-    ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
-    ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
+    # Pake shells out to `rustc`/`cargo`. Rust is declared as a build dependency
+    # (`depends_on "rust" => :build`), so `which("cargo")` resolves to Homebrew's
+    # Rust bin dir — a real binary, not a rustup proxy, so it works under the
+    # Linux sandbox. Keep pake's Cargo target out of the installed `pake` keg.
+    ENV.prepend_path "PATH", which("cargo").dirname.to_s
+
+    # Linker ordering: Homebrew's newer pango/libsecret/glib (installed as a
+    # transitive dep of `aoe` -> vips -> imagemagick) mixes into the Tauri
+    # binary and fails to link (undefined references like pango_font_description_*,
+    # g_variant_builder_init_static). Force resolution of GTK/pango/glib from the
+    # system packages (apt) BEFORE any Homebrew paths so the correct symbols are
+    # provided.
+    ENV.prepend "LDFLAGS", "-L/usr/lib/x86_64-linux-gnu"
+    ENV.prepend "LIBRARY_PATH", "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
+    ENV.prepend "RUSTFLAGS", "-L native=/usr/lib/x86_64-linux-gnu"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,

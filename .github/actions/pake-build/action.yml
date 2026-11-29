@@ -40,20 +40,9 @@ runs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
           build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev \
-          libayatana-appindicator3-dev librsvg2-dev libxdo-dev rustup
+          libayatana-appindicator3-dev librsvg2-dev libxdo-dev rustc cargo
         sudo mkdir -p "$HOME/.cargo"
         sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo"
-
-    - name: Install Rust toolchain for Pake builds
-      shell: bash
-      run: |
-        # Pake 3.21.0 uses Cargo.lock v4, which requires Rust >= 1.78.
-        # Ubuntu 24.04's apt rustc/cargo are too old (1.75), so install the
-        # pinned 1.100.0 toolchain via rustup. Must happen before brew install
-        # because brew's Linux sandbox denies writes to ~/.rustup, making the
-        # rustup proxy fail if the toolchain isn't already installed.
-        rustup toolchain install 1.100.0 --profile minimal
-        rustup default 1.100.0
 
     - name: Install formula from source
       shell: bash
