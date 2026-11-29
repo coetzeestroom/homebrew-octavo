@@ -36,15 +36,13 @@ class AoeDesktop < Formula
     odie "Rust toolchain not found." if which("cargo").nil? || which("rustc").nil?
 
     ENV["CARGO_TARGET_DIR"] = (buildpath/"pake-target").to_s
-    # Pake shells out to `rustc`/`cargo`. Ensure the system bin dirs used by the
-    # apt-provided Rust are visible even when Homebrew's superenv strips them from
-    # the build PATH. Prepending /usr/bin and /bin makes the apt-provided rustc/cargo
-    # take priority over rustup proxy scripts in ~/.cargo/bin, which fail under the
-    # Homebrew build sandbox (Landlock denies writes to ~/.rustup).
-    ENV.prepend_path "PATH", "/usr/bin"
-    ENV.prepend_path "PATH", "/bin"
+    # Pake shells out to `rustc`/`cargo`. Ensure the toolchain directories (and
+    # the system bin dirs used by the apt-provided Rust) are visible even when
+    # Homebrew's superenv strips them from the build PATH.
+    ENV.prepend_path "PATH", which("cargo").dirname.to_s
     ENV["CARGO_HOME"] = "#{buildpath}/.cargo"
     ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
+    ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
