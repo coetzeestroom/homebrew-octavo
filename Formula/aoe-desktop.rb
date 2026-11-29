@@ -11,7 +11,6 @@ class AoeDesktop < Formula
   end
 
   depends_on "pake" => :build
-  depends_on "rust" => :build
   depends_on "aoe"
   depends_on :linux
   depends_on "node"
@@ -37,18 +36,13 @@ class AoeDesktop < Formula
     odie "Rust toolchain not found." if which("cargo").nil? || which("rustc").nil?
 
     ENV["CARGO_TARGET_DIR"] = (buildpath/"pake-target").to_s
+    # Pake shells out to `rustc`/`cargo`. Ensure the toolchain directories (and
+    # the system bin dirs used by the apt-provided Rust) are visible even when
+    # Homebrew's superenv strips them from the build PATH.
     ENV.prepend_path "PATH", which("cargo").dirname.to_s
     ENV["CARGO_HOME"] = "#{buildpath}/.cargo"
     ENV["RUSTUP_HOME"] = "#{REAL_HOME}/.rustup"
     ENV.prepend_path "PATH", "#{REAL_HOME}/.cargo/bin"
-
-    # Pake shells out to `rustc`/`cargo`. Ensure the toolchain directories (and
-    # the system bin dirs used by the apt-provided Rust) are visible even when
-    # Homebrew's superenv strips them from the build PATH.
-    ENV["PATH"] = [which("cargo").dirname.to_s,
-                   "/usr/bin",
-                   "/bin",
-                   ENV["PATH"]].join(File::PATH_SEPARATOR)
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
