@@ -27,7 +27,6 @@ class AoeDesktop < Formula
 
   def install
     ENV["PKG_CONFIG"] = system_pkg_config
-    ENV["PKG_CONFIG_LIBDIR"] = "/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
     ENV["PKG_CONFIG_PATH"] = ""
     odie "pkg-config not found." if system_pkg_config.nil?
     missing = %w[gtk+-3.0 javascriptcoregtk-4.1 libsoup-3.0 librsvg-2.0 openssl webkit2gtk-4.1].reject do |m|
@@ -48,12 +47,13 @@ class AoeDesktop < Formula
     # binary. Homebrew's libpangoft2-1.0.so.0 (1.58) is picked up, but its
     # companion libpango-1.0 is not emitted on the link line, leaving symbols
     # like pango_font_description_get_features and g_variant_builder_init_static
-    # unresolved. Force the system library search path first and explicitly link
-    # the companion libraries so every reference resolves.
-    # Set system pkg-config search path so Tauri's build.rs picks up system .pc
-    ENV["PKG_CONFIG_PATH"] = "/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
-    ENV["LIBRARY_PATH"] = "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
-    # Also pass via RUSTFLAGS in case cargo respects it
+    # unresolved. Resolve the whole GTK/pango/glib stack consistently from
+    # Homebrew (all 1.58) by searching Homebrew's pkgconfig first; webkit2gtk-4.1
+    # is only in the system path, so both are searched. Explicitly link the
+    # companion libraries with --no-as-needed so Ubuntu's default --as-needed
+    # doesn't drop them.
+    ENV["PKG_CONFIG_LIBDIR"] = "#{HOMEBREW_PREFIX}/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+    ENV["LIBRARY_PATH"] = "#{HOMEBREW_PREFIX}/lib:/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
     ENV["RUSTFLAGS"] = "-C link-arg=-Wl,--no-as-needed " \
                        "-C link-arg=-lpango-1.0 " \
                        "-C link-arg=-lgobject-2.0 " \
