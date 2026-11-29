@@ -53,12 +53,13 @@ class AoeDesktop < Formula
     # Set system pkg-config search path so Tauri's build.rs picks up system .pc
     ENV["PKG_CONFIG_PATH"] = "/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
     ENV["LIBRARY_PATH"] = "/usr/lib/x86_64-linux-gnu:/usr/lib:/lib"
-    ENV["LDFLAGS"] = "-L/usr/lib/x86_64-linux-gnu -lpango-1.0 -lgobject-2.0 -lglib-2.0 -lsecret-1"
     # Also pass via RUSTFLAGS in case cargo respects it
-    ENV["RUSTFLAGS"] = "-C link-arg=-lpango-1.0 " \
+    ENV["RUSTFLAGS"] = "-C link-arg=-Wl,--no-as-needed " \
+                       "-C link-arg=-lpango-1.0 " \
                        "-C link-arg=-lgobject-2.0 " \
                        "-C link-arg=-lglib-2.0 " \
-                       "-C link-arg=-lsecret-1"
+                       "-C link-arg=-lsecret-1 " \
+                       "-C link-arg=-Wl,--as-needed"
 
     system "pake", "http://127.0.0.1:#{WEB_PORT}/",
            "--name", APP_NAME,
