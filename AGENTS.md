@@ -18,6 +18,7 @@ Formula/
 ├── ccr-desktop.rb  # STUB: desktop window for Claude Code Router web UI (to be completed)
 ├── omnirouter-desktop.rb  # STUB: desktop window for OmniRouter web UI (to be completed)
 └── herdr-desktop.rb  # STUB: desktop window for Herdr web UI (to be completed)
+└── aoe-desktop.rb  # Pake window around Agent of Empires (aoe serve); Linux only
 ```
 
 ## Essential commands
