@@ -1,9 +1,15 @@
 class AoeDashboard < Formula
   desc "Web dashboard service for Agent of Empires"
   homepage "https://github.com/agent-of-empires/agent-of-empires"
-  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v2.0.0.tar.gz"
-  sha256 "dfa5d4a38d19d20e153f5ca34e68afcfc6dcb6882d9805b0b816d76e8b07ceec"
+  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v1.26.0.tar.gz"
+  sha256 "561416b072a06c6ab907bbe04fb23d2f47fc1af1972bc30ac044ef945d6785b9"
   license "MIT"
+
+  livecheck do
+    url :stable
+    regex(/^v?(\d+(?:\.\d+)+)$/i)
+    strategy :git
+  end
 
   depends_on "aoe"
 
