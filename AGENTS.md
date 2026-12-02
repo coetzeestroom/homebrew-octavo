@@ -128,7 +128,7 @@ Things to remember:
 
 Wraps `nesquena/hermes-webui`, a dependency-light Python server (`server.py` + `api/` + `static/`) with no build step:
 
-1. Only the runtime files are installed into `libexec`; docs, tests, container files and Nix expressions stay out of the installed payload.
+1. Every top-level `*.py` module is installed into `libexec` along with `api/`, `static/` and `scripts/`; docs, tests, container files and Nix expressions stay out of the installed payload. Use `Dir["*.py"]` rather than a file list: upstream adds startup modules (e.g. `startup_memory_limits.py` in v0.52.757) that `server.py` imports at module scope, and a missing one makes the server exit before it binds the port.
 2. `virtualenv_create(libexec/".venv", "python@3.13")` plus the `pyyaml` resource provide the only hard dependency. The venv is named `.venv` on purpose: `api/config.py` resolves `REPO_ROOT/.venv` when it looks for a Python interpreter.
 3. `pake http://127.0.0.1:64740/ ...` compiles the window, and `bin/hermes-webui-desktop` starts `server.py`, waits for the port, launches the window, and kills the server when the window closes.
 4. `test do` boots `server.py` on a free port and asserts `GET /health` returns 200, so CI exercises the real payload after the source build.
@@ -177,6 +177,7 @@ When updating untagged formulae (oh-my-zsh, oh-my-bash), the commit hash used in
 - **`deepseek-harness-desktop` is Linux only**: `depends_on :linux` plus the WebKitGTK stack means `brew audit` on macOS is not meaningful, and macOS `test-bot` skips it. Linux `test-bot` also lacks the system WebKitGTK dev packages, so CI covers tap syntax/style rather than a full compile.
 - **`deepseek-harness-desktop` uses `post_install_steps`**: Homebrew 7 removed the legacy `post_install` method for new formulae. Use `mkdir_p`/`symlink` with `base: :home` / `source_base: :prefix` instead.
 - **`hermes-webui-desktop` only bundles PyYAML**: `resource "pyyaml"` is built from the PyPI sdist into `libexec/.venv`. Adding `cryptography` would require a full Rust/OpenSSL build at install time; password auth covers the gap.
+- **`hermes-webui-desktop` must install new top-level modules**: `server.py` imports sibling modules directly (`startup_memory_limits.py` arrived in v0.52.757), and the formula globs `Dir["*.py"]` so a bump cannot leave one out. The `test do` block writes the server's stdout/stderr to `server.log` and `flunk`s with its contents if `/health` never answers, instead of dying with `NoMethodError` on a nil response.
 - **`hermes-workspace-desktop` needs `--allow-build` flags**: with pnpm 12 a bare `pnpm install --frozen-lockfile` fails on `ERR_PNPM_IGNORED_BUILDS`. Keep esbuild and `unrs-resolver` allowed and electron denied; `--ignore-scripts` does not silence the error.
 - **`hermes-workspace-desktop` bundles the SSR server with esbuild**: the ESM output needs the `--banner:js` `createRequire` shim, otherwise `react-dom` throws `Dynamic require of "util" is not supported`. Re-test `node server.mjs` after upgrading upstream.
 - **Desktop ports**: `deepseek-harness-desktop` 64710/64711, `ccr-desktop` 64720, `omnirouter-desktop` 64730, `hermes-webui-desktop` 64740, `herdr-desktop` 64750, `hermes-workspace-desktop` 64770 — all above the Linux ephemeral range.

@@ -70,8 +70,10 @@ class HermesWebuiDesktop < Formula
 
     # Only the files the server actually loads are installed; docs, tests,
     # Container files and Nix expressions are left out of the installed payload.
-    libexec.install "server.py", "api", "static", "scripts", "bootstrap.py",
-                    "managed_agent_startup.py", "mcp_server.py", "pyproject.toml",
+    # Every top-level module is installed by glob because upstream adds new ones
+    # that `server.py` imports at startup (e.g. `startup_memory_limits.py` in
+    # v0.52.757); a missing module makes the server exit immediately.
+    libexec.install Dir["*.py"], "api", "static", "scripts", "pyproject.toml",
                     "requirements.txt", "LICENSE", "README.md"
 
     # Upstream's config discovery looks for `.venv` inside the repo root, so the
@@ -216,7 +218,9 @@ class HermesWebuiDesktop < Formula
       "HERMES_WEBUI_PORT"      => port.to_s,
       "HERMES_WEBUI_STATE_DIR" => (testpath/"state").to_s,
     }
-    io = IO.popen(env, [libexec/".venv/bin/python", libexec/"server.py"], chdir: libexec, err: File::NULL)
+    server_log = testpath/"server.log"
+    pid = spawn(env, libexec/".venv/bin/python", libexec/"server.py",
+                chdir: libexec, out: server_log.to_s, err: [:child, :out])
     begin
       response = nil
       60.times do
@@ -225,10 +229,12 @@ class HermesWebuiDesktop < Formula
       rescue SystemCallError
         sleep 0.5
       end
+      flunk "server did not answer /health on 127.0.0.1:#{port}:\n#{server_log.read}" if response.nil?
+
       assert_equal "200", response.code
     ensure
-      Process.kill("TERM", io.pid)
-      Process.wait(io.pid)
+      Process.kill("TERM", pid)
+      Process.wait(pid)
     end
   end
 end
