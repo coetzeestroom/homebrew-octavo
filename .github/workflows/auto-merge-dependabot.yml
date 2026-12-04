@@ -1,0 +1,84 @@
+name: Auto Merge Dependabot PRs
+
+# Dependabot PRs only touch `.github/workflows/**`, and every test workflow is
+# `paths:`-filtered to its own `Formula/*.rb`, so these PRs never receive any
+# checks. `Auto Merge PRs` deliberately skips PRs whose `statusCheckRollup` is
+# empty, which leaves Dependabot PRs open forever. This job merges them once a
+# day, requiring successful checks only for PRs that actually have any.
+on:
+  workflow_dispatch:
+  schedule:
+    # Every day at 17:20 UTC, after the other bump workflows.
+    - cron: 20 17 * * *
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  automerge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge open Dependabot pull requests
+        env:
+          GH_TOKEN: ${{ secrets.BREW_PAT }}
+        run: |
+          set -euo pipefail
+
+          prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+            --author "app/dependabot" --json number,title,headRefOid,isDraft \
+            --jq '.[] | select(.isDraft | not) | [.number, .headRefOid, .title] | @tsv')" || {
+            echo "::error::Unable to list Dependabot pull requests; refusing to merge."
+            exit 1
+          }
+
+          if [[ -z "${prs}" ]]; then
+            echo "No open Dependabot pull requests."
+            exit 0
+          fi
+
+          while IFS=$'\t' read -r number head_sha title; do
+            [[ -z "${number}" ]] && continue
+
+            pr="$(gh pr view "${number}" --repo "$GITHUB_REPOSITORY" \
+              --json mergeable,statusCheckRollup)" || {
+              echo "::error::Unable to inspect PR #${number}; refusing to merge any PR."
+              exit 1
+            }
+
+            if ! jq -e '.mergeable == "MERGEABLE"' <<<"${pr}" >/dev/null; then
+              echo "PR #${number} (${title}) is not mergeable; skipping."
+              continue
+            fi
+
+            # Dependabot PRs normally have no checks at all. When a check does
+            # exist it must have completed successfully for this exact head.
+            if ! jq -e '
+              .statusCheckRollup as $checks
+              | ($checks | type == "array")
+              and ($checks | all(.[];
+                if .__typename == "CheckRun" then
+                  .status == "COMPLETED"
+                  and (.conclusion == "SUCCESS" or .conclusion == "NEUTRAL" or .conclusion == "SKIPPED")
+                elif .__typename == "StatusContext" then
+                  .state == "SUCCESS"
+                else
+                  false
+                end
+              ))
+            ' <<<"${pr}" >/dev/null; then
+              echo "PR #${number} (${title}) has pending or failing checks; skipping."
+              continue
+            fi
+
+            if ! gh pr merge "${number}" --repo "$GITHUB_REPOSITORY" --squash \
+              --match-head-commit "${head_sha}"; then
+              echo "::warning::PR #${number} was not merged; its head or merge state changed."
+            fi
+          done <<<"${prs}"
