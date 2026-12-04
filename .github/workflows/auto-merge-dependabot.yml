@@ -46,11 +46,22 @@ jobs:
           while IFS=$'\t' read -r number head_sha title; do
             [[ -z "${number}" ]] && continue
 
-            pr="$(gh pr view "${number}" --repo "$GITHUB_REPOSITORY" \
-              --json mergeable,statusCheckRollup)" || {
-              echo "::error::Unable to inspect PR #${number}; refusing to merge any PR."
-              exit 1
-            }
+            # GitHub computes mergeability asynchronously, so the first read
+            # after listing can come back as UNKNOWN. Retry briefly instead of
+            # skipping a PR that is really mergeable.
+            pr=""
+            for attempt in 1 2 3 4 5 6; do
+              pr="$(gh pr view "${number}" --repo "$GITHUB_REPOSITORY" \
+                --json mergeable,statusCheckRollup)" || {
+                echo "::error::Unable to inspect PR #${number}; refusing to merge any PR."
+                exit 1
+              }
+              if [[ "$(jq -r '.mergeable' <<<"${pr}")" != "UNKNOWN" ]]; then
+                break
+              fi
+              echo "PR #${number} (${title}) mergeability is still being computed; retrying."
+              sleep 3
+            done
 
             if ! jq -e '.mergeable == "MERGEABLE"' <<<"${pr}" >/dev/null; then
               echo "PR #${number} (${title}) is not mergeable; skipping."
