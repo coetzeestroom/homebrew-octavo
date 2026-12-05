@@ -59,7 +59,7 @@ jobs:
               if [[ "$(jq -r '.mergeable' <<<"${pr}")" != "UNKNOWN" ]]; then
                 break
               fi
-              echo "PR #${number} (${title}) mergeability is still being computed; retrying."
+              echo "PR #${number} (${title}) mergeability is still being computed (attempt ${attempt}/6); retrying."
               sleep 3
             done
 
