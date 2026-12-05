@@ -1,8 +1,8 @@
 class AoeDesktop < Formula
   desc "Desktop app for the Agent of Empires web UI"
   homepage "https://github.com/agent-of-empires/agent-of-empires"
-  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v1.26.0.tar.gz"
-  sha256 "561416b072a06c6ab907bbe04fb23d2f47fc1af1972bc30ac044ef945d6785b9"
+  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v1.27.0.tar.gz"
+  sha256 "e02ad86f0c09a6a095f9f89d13dc477e20aaa7236227c275a05555ad513dbcc5"
   license "MIT"
 
   livecheck do
