@@ -1,14 +1,21 @@
 class KiloDesktop < Formula
   desc "AI coding agent and interactive data science desktop app"
   homepage "https://kilo.ai"
-  url "https://github.com/Kilo-Org/kilo-desktop/releases/download/v1.0.0/kilo-desktop_1.0.0_amd64.deb"
-  sha256 "5d9d8b00ac958cba8722bce54eefc502a6fa092a5dad27cf34984800ed388b81"
+  url "https://github.com/Kilo-Org/kilo-desktop/releases/download/v1.0.1/kilo-desktop_1.0.1_amd64.deb"
+  sha256 "9ce1098404c56c0aafee938e4f51192be44f0360402aa13aa3efebf453ec356a"
   # OCVSAL 1.0 is source-available but not an SPDX identifier.
   license :cannot_represent
 
+  # Kilo's organization has an IP allow list that rejects authenticated GitHub
+  # API requests from GitHub-hosted runners, so the API-based `:github_latest`
+  # strategy always fails in CI ("your IP address is not permitted to access
+  # this resource"). Scrape the public `releases/latest` page instead: it
+  # redirects to the newest stable tag, because GitHub does not count the
+  # frequent `-preview-` prereleases as "latest".
   livecheck do
     url "https://github.com/Kilo-Org/kilo-desktop/releases/latest"
-    strategy :github_latest
+    regex(%r{/kilo-desktop/releases/tag/v?(\d+(?:\.\d+)+)}i)
+    strategy :page_match
   end
 
   depends_on "binutils" => :build
