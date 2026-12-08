@@ -6,9 +6,16 @@ class KiloDesktop < Formula
   # OCVSAL 1.0 is source-available but not an SPDX identifier.
   license :cannot_represent
 
+  # Kilo's organization has an IP allow list that rejects authenticated GitHub
+  # API requests from GitHub-hosted runners, so the API-based `:github_latest`
+  # strategy always fails in CI ("your IP address is not permitted to access
+  # this resource"). Scrape the public `releases/latest` page instead: it
+  # redirects to the newest stable tag, because GitHub does not count the
+  # frequent `-preview-` prereleases as "latest".
   livecheck do
     url "https://github.com/Kilo-Org/kilo-desktop/releases/latest"
-    strategy :github_latest
+    regex(%r{/kilo-desktop/releases/tag/v?(\d+(?:\.\d+)+)}i)
+    strategy :page_match
   end
 
   depends_on "binutils" => :build

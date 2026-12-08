@@ -47,7 +47,7 @@ All formulae follow the same pattern:
 - **oh-my-zsh** and **oh-my-bash**: upstream doesn't tag releases. Version is the commit date (`YYYY-MM-DD` format). `livecheck` is explicitly skipped. Updating means picking a new commit hash, computing the tarball checksum, and setting version to the commit date.
 - **oh-my-fish**, **hermes-dashboard**, **ccr-service**, **hermes-webui-desktop**, and **hermes-workspace-desktop**: upstream tags releases. Version follows the upstream tag. Homebrew auto-detects tags via `livecheck`.
 - **deepseek-harness-desktop**: version tracks the npm `latest` dist-tag of `@deepseek-ai/dsh` exactly. `url` is the registry tarball (`https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-<version>.tgz`) and `livecheck` reads `version` from `https://registry.npmjs.org/@deepseek-ai/dsh/latest` with the `:json` strategy. The dedicated `bump-deepseek-harness-desktop.yml` workflow opens the bump PR.
-- **kilo-desktop**: version tracks **stable** GitHub releases of `Kilo-Org/kilo-desktop` (the frequent `-preview-` tags are marked prerelease and ignored). `url` points at the versioned amd64 `.deb` asset, `livecheck` uses `strategy :github_latest` on `https://github.com/Kilo-Org/kilo-desktop/releases/latest`, and the version is inferred from the URL (do not add a `version` line). The dedicated `bump-kilo-desktop.yml` workflow opens the bump PR.
+- **kilo-desktop**: version tracks **stable** GitHub releases of `Kilo-Org/kilo-desktop` (the frequent `-preview-` tags are marked prerelease and ignored). `url` points at the versioned amd64 `.deb` asset, `livecheck` scrapes `https://github.com/Kilo-Org/kilo-desktop/releases/latest` with `strategy :page_match` (the GitHub API is blocked, see below), and the version is inferred from the URL (do not add a `version` line). The dedicated `bump-kilo-desktop.yml` workflow opens the bump PR.
 
 ### Install pattern
 
@@ -123,6 +123,7 @@ Things to remember:
 - **Stable channel only**: upstream publishes preview builds several times a day; they are marked prerelease on GitHub and deliberately ignored.
 - **No `version` line**: Homebrew detects `1.0.0` from the asset filename, and an explicit `version` fails `brew audit` as redundant. For the same reason the bump workflow calls `brew bump-formula-pr` with `--url` but **without** `--version`.
 - **`--version` is not a version probe**: running `kilo-desktop --version` boots the full app. The `test do` block checks files only.
+- **The Kilo GitHub org blocks authenticated API access**: `Kilo-Org` has an IP allow list enabled, so every authenticated API request from a GitHub-hosted runner fails with "your IP address is not permitted to access this resource". This is why `livecheck` uses `strategy :page_match` against the public `releases/latest` web page instead of `:github_latest`, and why `bump-kilo-desktop.yml` strips `GH_TOKEN`/`HOMEBREW_GITHUB_API_TOKEN` from its `releases/latest` request. Anonymous requests to `github.com` and `api.github.com` still work.
 
 ### hermes-webui-desktop (Pake window)
 
@@ -185,6 +186,7 @@ When updating untagged formulae (oh-my-zsh, oh-my-bash), the commit hash used in
 - **`kilo-desktop` is a deb repack, not a Pake build**: `ar`/`xz` are build dependencies, and the launcher always passes `--no-sandbox` because the deb's `chrome-sandbox` is not setuid. Do not add a Pake/Rust build step or a bottle here; the installed keg is ~1.5 GB.
 - **`kilo-desktop` must not carry a `version` line**: Homebrew detects `1.0.0` from `kilo-desktop_1.0.0_amd64.deb`, and `brew audit` rejects an explicit version as redundant. The autobump workflow therefore omits `--version` so `bump-formula-pr` does not insert one.
 - **`kilo-desktop --version` launches the app**: it is not a headless version probe, so the formula test checks the installed files instead.
+- **`kilo-desktop` livecheck must not touch the GitHub API**: `Kilo-Org` enforces an IP allow list that rejects authenticated API requests from GitHub-hosted runners, so `strategy :github_latest` fails `brew livecheck` in CI. The formula scrapes `releases/latest` with `:page_match` instead; keep it that way, and keep `bump-kilo-desktop.yml`'s `releases/latest` request free of `GH_TOKEN`/`HOMEBREW_GITHUB_API_TOKEN`.
 
 ## CI/CD
 
