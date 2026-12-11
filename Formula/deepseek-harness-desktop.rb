@@ -384,22 +384,30 @@ class DeepseekHarnessDesktop < Formula
       The menu entry is installed at
       #{opt_prefix}/share/applications/deepseek-harness-desktop.desktop (linked
       into #{HOMEBREW_PREFIX}/share/applications), but Homebrew's sandboxed
-      post-install cannot link it into ~/.local/share/applications, and
-      desktop environments only scan $XDG_DATA_DIRS. Add the Homebrew prefix
-      to $XDG_DATA_DIRS in your shell profile once (covers every Homebrew
-      desktop app), then restart your session:
+      post-install cannot link it into your user applications directory,
+      and desktop environments only scan $XDG_DATA_DIRS. Add the Homebrew
+      prefix to $XDG_DATA_DIRS for your graphical session once (covers
+      every Homebrew desktop app), then restart your session. On
+      KDE/Plasma, put this in ~/.config/plasma-workspace/env/homebrew-xdg.sh
+      (a graphical session may not source a shell profile):
 
         export XDG_DATA_DIRS="#{HOMEBREW_PREFIX}/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
+      Fish users, in ~/.config/fish/config.fish instead:
+
+        set -q XDG_DATA_DIRS; or set XDG_DATA_DIRS /usr/local/share /usr/share
+        set -gx XDG_DATA_DIRS "#{HOMEBREW_PREFIX}/share" $XDG_DATA_DIRS
+
       Or link just this app by hand, then refresh KDE's menu cache:
 
-        mkdir -p ~/.local/share/applications
-        ln -s #{opt_prefix}/share/applications/deepseek-harness-desktop.desktop ~/.local/share/applications/
+        apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        mkdir -p "$apps_dir"
+        ln -s #{opt_prefix}/share/applications/deepseek-harness-desktop.desktop "$apps_dir/"
         kbuildsycoca6 --noincremental  # KDE/Plasma; ignore on other desktops
 
       Remove a hand-made link after `brew uninstall`:
 
-        rm -f ~/.local/share/applications/deepseek-harness-desktop.desktop
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/deepseek-harness-desktop.desktop"
     EOS
   end
 
