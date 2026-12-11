@@ -60,13 +60,6 @@ class KiloDesktop < Formula
     EOS
   end
 
-  post_install_steps do
-    mkdir_p ".local/share/applications", base: :home
-    symlink "share/applications/kilo-desktop.desktop",
-            ".local/share/applications/kilo-desktop.desktop",
-            source_base: :prefix, target_base: :home, overwrite: true
-  end
-
   def caveats
     <<~EOS
       Launch Kilo from the application menu or a terminal:
@@ -78,8 +71,23 @@ class KiloDesktop < Formula
       the host GTK 3, NSS, libsecret, libnotify and AT-SPI libraries, which a
       normal desktop Linux installation already provides.
 
-      The menu entry is linked into ~/.local/share/applications; remove it by
-      hand after `brew uninstall`:
+      The menu entry is installed at
+      #{opt_prefix}/share/applications/kilo-desktop.desktop (linked into
+      #{HOMEBREW_PREFIX}/share/applications), but Homebrew's sandboxed
+      post-install cannot link it into ~/.local/share/applications, and
+      desktop environments only scan $XDG_DATA_DIRS. Add the Homebrew prefix
+      to $XDG_DATA_DIRS in your shell profile once (covers every Homebrew
+      desktop app), then restart your session:
+
+        export XDG_DATA_DIRS="#{HOMEBREW_PREFIX}/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+      Or link just this app by hand, then refresh KDE's menu cache:
+
+        mkdir -p ~/.local/share/applications
+        ln -s #{opt_prefix}/share/applications/kilo-desktop.desktop ~/.local/share/applications/
+        kbuildsycoca6 --noincremental  # KDE/Plasma; ignore on other desktops
+
+      Remove a hand-made link after `brew uninstall`:
 
         rm -f ~/.local/share/applications/kilo-desktop.desktop
     EOS
