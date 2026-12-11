@@ -1,0 +1,115 @@
+name: bump freebuff-desktop
+
+# Freebuff Desktop releases are GitHub prereleases (`freebuff-desktop-v*`
+# tags in CodebuffAI/codebuff-community), so `releases/latest` and the
+# `:github_latest` / `:github_releases` livecheck strategies never see
+# them. The website's download endpoint redirects to the current release
+# asset instead; this workflow reads that redirect and selects the
+# amd64 .deb it points at.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/bump-freebuff-desktop.yml
+  schedule:
+    # Every day at 17:30 UTC, after the other desktop bump workflows.
+    - cron: 30 17 * * *
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Set up git
+        id: git_setup
+        uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Bump to the latest Freebuff Desktop release
+        env:
+          FORMULA: freebuff-desktop
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
+          HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}
+          TAP_NAME: ${{ steps.set-up-homebrew.outputs.tap-name }}
+        run: |
+          formula_file="Formula/$FORMULA.rb"
+
+          # freebuff.com/api/desktop/download/linux 302s to the current
+          # GitHub release asset. Capture that first Location header
+          # without following it (the next hop is a signed, expiring URL).
+          asset_url="$(curl --fail --silent --show-error --head \
+            "https://freebuff.com/api/desktop/download/linux" \
+            | tr -d '\r' \
+            | sed -nE 's|^[Ll]ocation: (https://github\.com/CodebuffAI/codebuff-community/releases/download/freebuff-desktop-v[^[:space:]]+Freebuff-[^[:space:]]+-linux-amd64\.deb)$|\1|p' \
+            | head -n 1)"
+          if [[ -z "$asset_url" ]]; then
+            echo "No amd64 .deb asset behind the Freebuff download endpoint." >&2
+            exit 1
+          fi
+
+          latest_version="${asset_url##*/freebuff-desktop-v}"
+          latest_version="${latest_version%%/*}"
+          if [[ ! "$latest_version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "Unexpected Freebuff Desktop version: $latest_version" >&2
+            exit 1
+          fi
+
+          current_version="$(sed -nE \
+            's|.*/Freebuff-([^/_]+)-linux-amd64\.deb.*|\1|p' "$formula_file")"
+          if [[ -z "$current_version" ]]; then
+            echo "Unable to read the pinned version from $formula_file" >&2
+            exit 1
+          fi
+
+          if [[ "$current_version" == "$latest_version" ]]; then
+            echo "$FORMULA is already on Freebuff Desktop $latest_version"
+            exit 0
+          fi
+
+          branch="bump-$FORMULA-$latest_version"
+          if [[ "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" \
+            --state open --json number --limit 1 --jq 'length')" != "0" ]]; then
+            echo "A pull request already exists for $FORMULA $latest_version"
+            exit 0
+          fi
+
+          # --version is required: Homebrew mis-detects the version from
+          # `Freebuff-<version>-linux-amd64.deb` as `64` (from `amd64`), so
+          # the formula carries an explicit `version` stanza for
+          # `brew bump-formula-pr` to update.
+          brew bump-formula-pr "$TAP_NAME/$FORMULA" \
+            --write-only \
+            --url="$asset_url" \
+            --version="$latest_version" \
+            --no-audit
+
+          git switch --create "$branch"
+          git add "$formula_file"
+          git commit --message="Update $FORMULA to $latest_version"
+          gh auth setup-git
+          git push --set-upstream origin "$branch"
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$branch" \
+            --title="$FORMULA $latest_version" \
+            --body="Created by the freebuff-desktop autobump workflow.
+
+          \`CodebuffAI/codebuff-community\` freebuff-desktop-v$current_version -> $latest_version
+          (prerelease via the freebuff.com download redirect, amd64 .deb
+          repackaged by the formula; checksum recomputed by \`brew bump-formula-pr\`)."
