@@ -69,6 +69,17 @@ jobs:
             exit 1
           fi
 
+          # The tag and the asset filename must agree: livecheck derives
+          # the version from the filename, so a redirect whose tag and
+          # filename disagree is stale or inconsistent and must not be
+          # handed to Homebrew as a bump candidate.
+          filename_version="${asset_url##*/Freebuff-}"
+          filename_version="${filename_version%%-linux-amd64.deb}"
+          if [[ "$filename_version" != "$latest_version" ]]; then
+            echo "Tag version ($latest_version) and asset filename version ($filename_version) disagree; refusing to bump." >&2
+            exit 1
+          fi
+
           current_version="$(sed -nE \
             's|.*/Freebuff-([^/_]+)-linux-amd64\.deb.*|\1|p' "$formula_file")"
           if [[ -z "$current_version" ]]; then
@@ -78,6 +89,13 @@ jobs:
 
           if [[ "$current_version" == "$latest_version" ]]; then
             echo "$FORMULA is already on Freebuff Desktop $latest_version"
+            exit 0
+          fi
+
+          # Only ever bump forwards: a stale redirect pointing at an
+          # older release must not be offered as a downgrade.
+          if [[ "$(printf '%s\n%s\n' "$current_version" "$latest_version" | sort -V | head -n 1)" == "$latest_version" ]]; then
+            echo "$FORMULA is already on a newer Freebuff Desktop ($current_version > $latest_version); refusing to downgrade."
             exit 0
           fi
 
@@ -102,6 +120,14 @@ jobs:
           git add "$formula_file"
           git commit --message="Update $FORMULA to $latest_version"
           gh auth setup-git
+
+          # A failed earlier run may have pushed this branch without ever
+          # opening its PR; that orphan ref would reject the push below
+          # as non-fast-forward. The check above already confirmed that
+          # no open PR uses this branch, so delete any stale copy first.
+          if gh api --silent "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+          fi
           git push --set-upstream origin "$branch"
           gh pr create \
             --repo "$GITHUB_REPOSITORY" \

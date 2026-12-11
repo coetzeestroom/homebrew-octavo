@@ -67,13 +67,6 @@ class FreebuffDesktop < Formula
     EOS
   end
 
-  post_install_steps do
-    mkdir_p ".local/share/applications", base: :home
-    symlink "share/applications/freebuff-desktop.desktop",
-            ".local/share/applications/freebuff-desktop.desktop",
-            source_base: :prefix, target_base: :home, overwrite: true
-  end
-
   def caveats
     <<~EOS
       Launch Freebuff from the application menu or a terminal:
@@ -86,8 +79,20 @@ class FreebuffDesktop < Formula
       libraries (the upstream .deb's `Depends:`), which a normal desktop
       Linux installation already provides.
 
-      The menu entry is linked into ~/.local/share/applications; remove it by
-      hand after `brew uninstall`:
+      To show Freebuff in your application menu, link the desktop entry
+      Homebrew installed under the prefix into your applications directory
+      (some desktop environments do not scan the prefix):
+
+        mkdir -p ~/.local/share/applications
+        ln -sf #{opt_prefix}/share/applications/freebuff-desktop.desktop \
+          ~/.local/share/applications/freebuff-desktop.desktop
+
+      If the `freebuff://` handler is not recognised immediately, refresh
+      the desktop database with:
+
+        update-desktop-database ~/.local/share/applications
+
+      Remove the link by hand after `brew uninstall`:
 
         rm -f ~/.local/share/applications/freebuff-desktop.desktop
     EOS
