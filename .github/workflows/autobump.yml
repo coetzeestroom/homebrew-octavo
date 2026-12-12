@@ -39,9 +39,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          while read -r ref; do
+          while IFS=$'\t' read -r ref sha; do
             branch="${ref#refs/heads/}"
             [[ -n "$branch" ]] || continue
+
+            # A live bumper pushes its branch seconds before opening the
+            # PR for it, so never reclaim a branch whose head commit is
+            # less than an hour old; an orphan left by a failed run will
+            # be collected by a later scheduled run instead.
+            committed_at="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" \
+              --jq '.commit.committer.date')" || continue
+            if [[ "$(date --utc --date="$committed_at" +%s)" \
+              -gt "$(($(date --utc +%s) - 3600))" ]]; then
+              continue
+            fi
 
             pr_count="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" \
               --state all --json number --limit 1 --jq 'length')"
@@ -49,7 +60,8 @@ jobs:
               gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
             fi
           done < <(gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/bump-" --jq '.[].ref')
+            "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/bump-" \
+            --jq '.[] | [.ref, .object.sha] | @tsv')
 
       # These formulae have tagged releases that `brew bump` can discover and
       # translate directly into new archive URLs.
