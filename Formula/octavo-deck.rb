@@ -308,6 +308,8 @@ class OctavoDeck < Formula
           return {
               "up": code is not None,
               "code": code,
+              "port": view["port"],
+              "service_status": view.get("service_status"),
               "ms": round((time.monotonic() - started) * 1000),
           }
 
@@ -684,15 +686,25 @@ class OctavoDeck < Formula
       async function loadStatus() {
         try {
           const data = await api("/api/status");
+          let stale = false;
           apps.forEach((app) => {
-            const dot = document.getElementById("dot-" + app.id);
             const info = data[app.id];
+            if (info && info.port !== undefined && info.port !== app.port) {
+              stale = true;
+            }
+            const svc = document.getElementById("svc-" + app.id);
+            if (svc && info && info.service_status
+                && svc.textContent !== info.service_status) {
+              stale = true;
+            }
+            const dot = document.getElementById("dot-" + app.id);
             if (!dot || !info) return;
             dot.className = "dot " + (info.up ? "up" : "down");
             dot.title = info.up
               ? "Responding (HTTP " + info.code + ", " + info.ms + " ms)"
               : "Not responding on 127.0.0.1:" + app.port;
           });
+          if (stale) loadApps(false).then(loadStatus);
         } catch (err) {
           foot.textContent = "Status probe failed: " + err.message;
         }
@@ -1003,9 +1015,19 @@ class OctavoDeck < Formula
       CONFIG_HOME="${HOMEBREW_USER_CONFIG_HOME:-${HOME}/.homebrew}"
       ENV_FILE="${CONFIG_HOME}/services/octavo-deck.env"
       if [[ -f "${ENV_FILE}" ]]; then
-        OVERRIDE="$(sed -n 's/^OCTAVO_DECK_PORT=//p' "${ENV_FILE}" | tail -n 1)"
-        [[ -n "${OVERRIDE}" ]] && PORT="${OVERRIDE}"
+        # Mirror brew + the Deck server: ignore group/world-writable env
+        # files, and only ever trust a numeric in-range port from the file.
+        PERM="$(stat -c %a "${ENV_FILE}" 2>/dev/null \\
+          || stat -f %Lp "${ENV_FILE}" 2>/dev/null || true)"
+        if [[ "${PERM}" =~ ^[0-7]+$ ]] && (( (8#${PERM} & 8#22) == 0 )); then
+          OVERRIDE="$(sed -n 's/^OCTAVO_DECK_PORT=//p' "${ENV_FILE}" | tail -n 1)"
+          if [[ "${OVERRIDE}" =~ ^[0-9]+$ ]] \\
+            && (( 10#${OVERRIDE} >= 1 && 10#${OVERRIDE} <= 65535 )); then
+            PORT="${OVERRIDE}"
+          fi
+        fi
       fi
+      [[ "${PORT}" =~ ^[0-9]+$ ]] || PORT=64700
 
       URL="http://127.0.0.1:${PORT}/"
       if [[ "$(uname)" == "Darwin" ]]; then
