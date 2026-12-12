@@ -36,7 +36,8 @@ class CcrService < Formula
         "path": "/",
         "service": "ccr-service",
         "health": "/",
-        "auth": "none",
+        "auth": "token-log",
+        "token_param": "ccr_web_token",
         "logs": ["var/log/ccr.log", "var/log/ccr.err"]
       }
     JSON
@@ -63,10 +64,13 @@ class CcrService < Formula
 
       The web management UI will be available at http://127.0.0.1:3458
       and the model gateway at http://127.0.0.1:3456. The UI is registered
-      with Octavo Deck (`brew services start octavo-deck`).
+      with Octavo Deck (`brew services start octavo-deck`): open it via its
+      Deck card, which redirects with the fresh `ccr_web_token` parameter
+      ccr prints at startup — a plain tab gets a page whose management
+      RPC calls return 401.
 
       UI port override: add CCR_WEB_PORT=<port> to
-      ~/.homebrew/services/formula.env, then `brew services restart
+      ~/.homebrew/services/ccr-service.env, then `brew services restart
       ccr-service`. The gateway port is configured in the CCR web UI.
 
       Configuration lives in ~/.claude-code-router/. Open the web UI to add

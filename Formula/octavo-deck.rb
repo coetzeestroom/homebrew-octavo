@@ -17,7 +17,7 @@ class OctavoDeck < Formula
   depends_on "python@3.13"
 
   # Our own server has no upstream default; 64700 sits above the Linux
-  # ephemeral range. Override with OCTAVO_DECK_PORT in formula.env.
+  # ephemeral range. Override with OCTAVO_DECK_PORT in octavo-deck.env.
   DEFAULT_PORT = 64_700
 
   def install
@@ -46,6 +46,7 @@ class OctavoDeck < Formula
       import shutil
       import socket
       import subprocess
+      import struct
       import sys
       import time
       import urllib.error
@@ -60,7 +61,6 @@ class OctavoDeck < Formula
       DEFAULT_PORT = 64700
       TOKEN = secrets.token_urlsafe(32)
       LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
-      TOKEN_RE = re.compile(r"https?://[^\s\"'<>]+[?&]token=[^\s\"'<>]+")
       ACTIONS = {"start", "stop", "restart"}
 
       SEED_APPS = [
@@ -88,7 +88,7 @@ class OctavoDeck < Formula
               "glyph": "Cc", "port": 3458,
               "port_env": "CCR_WEB_PORT", "path": "/",
               "service": "ccr-service", "health": "/",
-              "auth": "none",
+              "auth": "token-log", "token_param": "ccr_web_token",
               "logs": ["var/log/ccr.log", "var/log/ccr.err"],
           },
           {
@@ -182,10 +182,15 @@ class OctavoDeck < Formula
           return str(cand) if cand.exists() else "brew"
 
 
-      def formula_env():
+      def formula_env_for(service):
+          # Homebrew reads per-formula env files: services/<formula>.env
+          # (Library/Homebrew/service.rb), injected at `brew services start`.
+          # There is no shared formula.env. Mirror that here, per service.
+          if not service:
+              return {}
           cfg_home = os.environ.get("HOMEBREW_USER_CONFIG_HOME")
           base = Path(cfg_home) if cfg_home else Path.home() / ".homebrew"
-          env_file = base / "services" / "formula.env"
+          env_file = base / "services" / "{}.env".format(service)
           values = {}
           try:
               lines = env_file.read_text(encoding="utf-8").splitlines()
@@ -200,8 +205,21 @@ class OctavoDeck < Formula
           return values
 
 
+      def formula_installed(service):
+          if not service:
+              return False
+          prefix = brew_prefix()
+          return (prefix / "opt" / service).exists() or \
+              (prefix / "Cellar" / service).is_dir()
+
+
       def load_registry():
-          apps = {app["id"]: dict(app) for app in SEED_APPS}
+          # Keg entries win. Seed entries are only a fallback for installed
+          # formulae that predate registry files — never card uninstalled apps.
+          apps = {}
+          for app in SEED_APPS:
+              if formula_installed(app.get("service") or app["id"]):
+                  apps[app["id"]] = dict(app)
           pattern = str(brew_prefix() / "opt" / "*" / "share"
                         / "octavo-deck" / "*.json")
           for path in sorted(glob.glob(pattern)):
@@ -252,6 +270,7 @@ class OctavoDeck < Formula
                   port = candidate
                   overridden = candidate != app["port"]
           view = dict(app)
+          view["title"] = app.get("title") or app["id"]
           view["port"] = port
           view["default_port"] = app["port"]
           view["overridden"] = overridden
@@ -309,13 +328,23 @@ class OctavoDeck < Formula
           return resolved
 
 
+      def token_regex(app):
+          # Apps mint different query params (dsh/aoe: token=, ccr: ccr_web_token=).
+          param = app.get("token_param") or "token"
+          if not re.fullmatch(r"[A-Za-z0-9_]+", param):
+              param = "token"
+          return re.compile(r"https?://[^\s\"'<>]+[?&]{}(?:=|&|$)[^\s\"'<>]*"
+                            .format(re.escape(param)))
+
+
       def latest_token_url(app):
+          pattern = token_regex(app)
           existing = [p for p in resolve_logs(app) if p.exists()]
           existing.sort(key=lambda p: p.stat().st_mtime)
           latest = None
           for path in existing:
               for line in tail_lines(path, 2000):
-                  match = TOKEN_RE.search(line)
+                  match = pattern.search(line)
                   if match:
                       latest = match.group(0)
           if latest:
@@ -342,10 +371,12 @@ class OctavoDeck < Formula
 
 
       def views():
-          overrides = formula_env()
           statuses = service_statuses()
           apps = load_registry()
-          result = [app_view(app, overrides, statuses) for app in apps.values()]
+          result = [
+              app_view(app, formula_env_for(app.get("service")), statuses)
+              for app in apps.values()
+          ]
           result.sort(key=lambda v: v.get("title", v["id"]).lower())
           return result
 
@@ -556,7 +587,7 @@ class OctavoDeck < Formula
           shown += 1;
           const card = el("article", "card");
           const top = el("div", "top");
-          const glyph = app.glyph || app.title.charAt(0);
+          const glyph = app.glyph || (app.title || app.id || "?").charAt(0);
           top.appendChild(el("div", "tile", glyph));
           const h2 = el("h2");
           const link = el("a", null, app.title);
@@ -583,7 +614,7 @@ class OctavoDeck < Formula
           }
           if (dupes.has(app.port)) {
             badges.appendChild(el("span", "badge warn",
-              "⚠ port shared — override one via formula.env"));
+              "⚠ port shared — override one via its .env file"));
           }
           if (app.auth === "dsh-token-log" || app.auth === "token-log") {
             badges.appendChild(el("span", "badge", "token via Deck"));
@@ -734,12 +765,22 @@ class OctavoDeck < Formula
               given = self.headers.get("X-Octavo-Deck-Token") or ""
               return hmac.compare_digest(given, TOKEN)
 
+          def peer_ok(self):
+              # Residual risk, documented in octavo-deck.md: TCP loopback has
+              # no portable peer-credential check (SO_PEERCRED is AF_UNIX-only
+              # and returns anonymous creds on TCP), so any local OS account
+              # that can fetch the page can also fetch its per-process token.
+              # The Deck assumes a single-user machine; loopback + token +
+              # Host checks still stop web drive-bys from other origins.
+              return True
+
           def send_bytes(self, code, body, content_type, extra=None):
               self.send_response(code)
               self.send_header("Content-Type", content_type)
               self.send_header("Content-Length", str(len(body)))
               self.send_header("Cache-Control", "no-store")
               self.send_header("X-Content-Type-Options", "nosniff")
+              self.send_header("X-Frame-Options", "DENY")
               for key, value in (extra or {}).items():
                   self.send_header(key, value)
               self.end_headers()
@@ -768,8 +809,12 @@ class OctavoDeck < Formula
               if not self.host_ok():
                   self.send_json(421, {"error": "loopback Host required"})
                   return
+              if not self.peer_ok():
+                  self.send_json(403, {"error": "Deck is restricted to its owner"})
+                  return
               if path == "/":
                   csp = ("default-src 'self'; base-uri 'none'; "
+                         "frame-ancestors 'none'; "
                          "script-src 'self' 'unsafe-inline'; "
                          "style-src 'self' 'unsafe-inline'; "
                          "connect-src 'self'; img-src data:; form-action 'self'")
@@ -813,6 +858,9 @@ class OctavoDeck < Formula
               if not self.host_ok():
                   self.send_json(421, {"error": "loopback Host required"})
                   return
+              if not self.peer_ok():
+                  self.send_json(403, {"error": "Deck is restricted to its owner"})
+                  return
               if not path.startswith("/api/services/"):
                   self.send_json(404, {"error": "not found"})
                   return
@@ -830,7 +878,9 @@ class OctavoDeck < Formula
                   self.send_json(404, {"error": "unknown app or action"})
                   return
               service = app.get("service") or app_id
-              self.send_json(200, run_service_action(service, action))
+              result = run_service_action(service, action)
+              _status_cache["at"] = None
+              self.send_json(200, result)
 
           def handle_go(self, app_id):
               app = self.find_app(app_id)
@@ -850,7 +900,7 @@ class OctavoDeck < Formula
                       .format(app.get("service") or app_id),
                       "text/plain; charset=utf-8")
                   return
-              view = app_view(app, formula_env(), {})
+              view = app_view(app, formula_env_for(app.get("service")), {})
               self.redirect(view["url"])
 
           def handle_logs(self, app_id, query_string):
@@ -945,7 +995,7 @@ class OctavoDeck < Formula
 
       PORT="${OCTAVO_DECK_PORT:-64700}"
       CONFIG_HOME="${HOMEBREW_USER_CONFIG_HOME:-${HOME}/.homebrew}"
-      ENV_FILE="${CONFIG_HOME}/services/formula.env"
+      ENV_FILE="${CONFIG_HOME}/services/octavo-deck.env"
       if [[ -f "${ENV_FILE}" ]]; then
         OVERRIDE="$(sed -n 's/^OCTAVO_DECK_PORT=//p' "${ENV_FILE}" | tail -n 1)"
         [[ -n "${OVERRIDE}" ]] && PORT="${OVERRIDE}"
@@ -1001,7 +1051,7 @@ class OctavoDeck < Formula
 
       Every webapp formula in this tap registers a card here automatically.
       Change the Deck port by adding OCTAVO_DECK_PORT=<port> to
-      ~/.homebrew/services/formula.env and restarting the service.
+      ~/.homebrew/services/octavo-deck.env and restarting the service.
 
       The Deck binds 127.0.0.1 only. Start/stop buttons and log viewing are
       protected by a per-restart token served to the page itself.
@@ -1034,12 +1084,18 @@ class OctavoDeck < Formula
     registry = JSON.parse((pkgshare/"octavo-deck.json").read)
     assert_equal "octavo-deck", registry["id"]
     assert_equal 64_700, registry["port"]
+    assert_equal "OCTAVO_DECK_PORT", registry["port_env"]
 
     port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
     prefix = testpath/"fake-prefix"
     (prefix/"opt/fakeapp/share/octavo-deck").mkpath
+    (prefix/"opt/octavo-deck").mkpath
     (prefix/"var/log").mkpath
     (testpath/"home").mkpath
+    # Per-formula env file (services/<formula>.env is what brew services
+    # reads); the Deck must resolve FAKE_PORT from fakeapp.env only.
+    (testpath/"home/.homebrew/services").mkpath
+    (testpath/"home/.homebrew/services/fakeapp.env").write "FAKE_PORT=8888\n"
     fake_app = {
       "id"          => "fakeapp",
       "title"       => "Fake App",
@@ -1059,9 +1115,10 @@ class OctavoDeck < Formula
       .write "boot http://127.0.0.1:9999/?token=abc123 done\n"
 
     env = {
-      "OCTAVO_DECK_PORT"   => port.to_s,
-      "OCTAVO_DECK_PREFIX" => prefix.to_s,
-      "HOME"               => (testpath/"home").to_s,
+      "OCTAVO_DECK_PORT"          => port.to_s,
+      "OCTAVO_DECK_PREFIX"        => prefix.to_s,
+      "HOME"                      => (testpath/"home").to_s,
+      "HOMEBREW_USER_CONFIG_HOME" => (testpath/"home/.homebrew").to_s,
     }
     server_log = testpath/"octavo-deck.log"
     pid = spawn(env, formula_opt_bin("python@3.13")/"python3.13",
@@ -1089,6 +1146,8 @@ class OctavoDeck < Formula
       ids = apps["apps"].map { |app| app["id"] }
       assert_includes ids, "fakeapp"
       assert_includes ids, "octavo-deck"
+      fake_view = apps["apps"].find { |app| app["id"] == "fakeapp" }
+      assert_equal 8_888, fake_view["port"]
 
       go = Net::HTTP.get_response(URI("#{base}/go/fakeapp"))
       assert_equal "302", go.code

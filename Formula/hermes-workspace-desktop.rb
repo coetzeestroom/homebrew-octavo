@@ -4,6 +4,7 @@ class HermesWorkspaceDesktop < Formula
   url "https://github.com/outsourc-e/hermes-workspace/archive/refs/tags/v2.3.0.tar.gz"
   sha256 "1b0f4478527af098b0cefe33c61ec7dee16e520a30ec195fa0919eba577ddbbc"
   license "MIT"
+  revision 1
 
   deprecate! date:                "2026-12-12",
              because:             "has been renamed to `hermes-workspace`",

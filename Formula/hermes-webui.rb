@@ -16,7 +16,7 @@ class HermesWebui < Formula
   depends_on "python@3.13"
 
   # Upstream default port (server.py reads HERMES_WEBUI_PORT, default 8787).
-  # Collides with herdr-webui's default; override one of them via formula.env.
+  # Collides with herdr-webui's default; override one of them via hermes-webui.env.
   DEFAULT_PORT = 8_787
 
   # The WebUI only needs PyYAML at run time. `cryptography` (upstream's optional
@@ -42,15 +42,18 @@ class HermesWebui < Formula
     venv = virtualenv_create(libexec/".venv", "python3.13")
     venv.pip_install resource("pyyaml")
 
-    # Service entry point. The server reads HERMES_WEBUI_HOST and
-    # HERMES_WEBUI_PORT from the environment (upstream defaults
-    # 127.0.0.1:8787), so a port override in ~/.homebrew/services/formula.env
-    # takes effect on the next `brew services restart hermes-webui` with no
-    # formula edit. Octavo Deck resolves the same variable for its card.
+    # Service entry point. The server reads HERMES_WEBUI_PORT from the
+    # environment (upstream default 8787), so a port override in
+    # ~/.homebrew/services/hermes-webui.env takes effect on the next
+    # `brew services restart hermes-webui` with no formula edit. Octavo
+    # Deck resolves the same variable for its card. The host is pinned
+    # to loopback: passing a non-loopback HERMES_WEBUI_HOST through
+    # would expose the WebUI and its session state on the LAN.
     (libexec/"hermes-webui-serve").write <<~SH
       #!/usr/bin/env bash
       set -euo pipefail
       cd "#{opt_libexec}"
+      export HERMES_WEBUI_HOST=127.0.0.1
       exec "#{opt_libexec}/.venv/bin/python" "#{opt_libexec}/server.py"
     SH
     chmod 0755, libexec/"hermes-webui-serve"
@@ -99,14 +102,14 @@ class HermesWebui < Formula
       one and reports the agent as offline.
 
       Port override (it collides with herdr-webui's default 8787): add
-      HERMES_WEBUI_PORT=<port> to ~/.homebrew/services/formula.env, then
+      HERMES_WEBUI_PORT=<port> to ~/.homebrew/services/hermes-webui.env, then
       `brew services restart hermes-webui`. Octavo Deck shows the effective
       port. Set HERMES_WEBUI_PASSWORD in the same file to require a password.
       Optional passkey/WebAuthn support is not bundled (it needs Python
       `cryptography`); the server starts fine without it.
 
       Session state follows upstream defaults (~/.hermes) unless
-      HERMES_WEBUI_STATE_DIR is set in formula.env.
+      HERMES_WEBUI_STATE_DIR is set in hermes-webui.env.
     EOS
   end
 

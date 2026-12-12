@@ -4,6 +4,7 @@ class OmnirouterDesktop < Formula
   url "https://github.com/Godde3s/omnirouter/releases/download/v1.4.0/dist-omnirouter-linux-amd64.tar.gz"
   sha256 "883d2ea6e7a3d9069a4e08f6883814d1db29afb3901d9a7e12bd748349f4b488"
   license "MIT"
+  revision 1
 
   deprecate! date:                "2026-12-12",
              because:             "has been renamed to `omnirouter`",

@@ -16,14 +16,14 @@ class HerdrService < Formula
   depends_on "alecuba16/tap/herdr-webui"
 
   # Upstream default bind is 127.0.0.1:8787 (no --bind flag). That collides
-  # with hermes-webui's default 8787; override one of them via formula.env
+  # with hermes-webui's default 8787; override one of them via its per-formula env file
   # (HERDR_WEBUI_PORT here, HERMES_WEBUI_PORT there).
   DEFAULT_PORT = 8_787
 
   def install
     # Service entry point: builtin backend over plain loopback HTTP, the
     # same flags the upstream quick-start uses. The bind port comes from
-    # HERDR_WEBUI_PORT in the service environment (formula.env).
+    # HERDR_WEBUI_PORT in the service environment (herdr-service.env).
     (libexec/"herdr-webui-serve").write <<~SH
       #!/usr/bin/env bash
       set -euo pipefail
@@ -81,7 +81,7 @@ class HerdrService < Formula
 
       Port 8787 is also hermes-webui's default: only run one of them on
       8787. Override with HERDR_WEBUI_PORT=<port> in
-      ~/.homebrew/services/formula.env, then restart the service. Octavo
+      ~/.homebrew/services/herdr-service.env, then restart the service. Octavo
       Deck shows the effective port and warns about shared ports.
     EOS
   end

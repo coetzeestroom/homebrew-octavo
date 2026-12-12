@@ -85,7 +85,7 @@ class AoeDashboard < Formula
         grep -o 'http://[^ ]*token=[^ ]*' "#{var}/log/aoe-dashboard.log" | tail -1
 
       Port override: add AOE_SERVE_PORT=<port> to
-      ~/.homebrew/services/formula.env, then `brew services restart
+      ~/.homebrew/services/aoe-dashboard.env, then `brew services restart
       aoe-dashboard`. Octavo Deck shows the effective port.
 
       Run only this service or a standalone `aoe serve` daemon, not both:

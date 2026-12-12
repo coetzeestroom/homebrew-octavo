@@ -4,6 +4,7 @@ class DeepseekHarnessDesktop < Formula
   url "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.2.2-rc.1.tgz"
   sha256 "ad21968aed0337a326b853507a23b30eacbbec4d67ab07f3b6fde69b75b19cd6"
   license "MIT"
+  revision 1
 
   deprecate! date:                "2026-12-12",
              because:             "has been renamed to `deepseek-harness`",

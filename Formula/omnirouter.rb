@@ -10,12 +10,13 @@ class Omnirouter < Formula
     strategy :github_latest
   end
 
+  depends_on arch: :x86_64
   depends_on :linux
 
   # Tap-chosen default port 7002 (free in this tap; verified against the
   # registry table in octavo-deck.md). The binary reads PORT with an
   # upstream default of 8080, shared with aoe-dashboard, so both moved;
-  # the serve wrapper still honours OMNIROUTER_PORT from formula.env.
+  # the serve wrapper still honours OMNIROUTER_PORT from omnirouter.env.
   DEFAULT_PORT = 7_002
 
   def install
@@ -24,10 +25,14 @@ class Omnirouter < Formula
 
     # Service entry point. The binary reads PORT from the environment;
     # the wrapper maps the namespaced OMNIROUTER_PORT override onto it so
-    # formula.env never has to set a bare PORT other formulae might read.
+    # omnirouter.env needs no bare PORT.
     (libexec/"omnirouter-serve").write <<~SH
       #!/usr/bin/env bash
       set -euo pipefail
+      # Upstream defaults HOST=0.0.0.0 with ADMIN_PASSWORD=admin; pin the
+      # bind to loopback so the persistent service is never LAN-exposed
+      # with the default admin password.
+      export HOST=127.0.0.1
       export PORT="${OMNIROUTER_PORT:-7002}"
       exec "#{opt_bin}/omnirouter"
     SH
@@ -72,10 +77,13 @@ class Omnirouter < Formula
 
       OmniRouter listens on http://127.0.0.1:7002 (tap-chosen; upstream
       defaults to 8080, shared with aoe-dashboard) and is registered with
-      Octavo Deck (`brew services start octavo-deck`).
+      Octavo Deck (`brew services start octavo-deck`). The bind is pinned
+      to loopback (upstream defaults to 0.0.0.0); upstream also defaults
+      ADMIN_PASSWORD to "admin" — set a real one in
+      ~/.homebrew/services/omnirouter.env if you ever widen the bind.
 
       Override with OMNIROUTER_PORT=<port> in
-      ~/.homebrew/services/formula.env, then restart the service. Octavo
+      ~/.homebrew/services/omnirouter.env, then restart the service. Octavo
       Deck shows the effective port.
     EOS
   end

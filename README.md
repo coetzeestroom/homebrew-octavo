@@ -37,7 +37,7 @@ Every formula in `Formula/` is listed below with an example install command. Run
 | `deepseek-harness` | DeepSeek Harness `dsh web` UI as a background service | [@deepseek-ai/dsh](https://www.npmjs.com/package/@deepseek-ai/dsh) | npm `latest` tag — dedicated bump workflow | `brew install coetzeestroom/octavo/deepseek-harness` |
 | `omnirouter` | OmniRouter gateway binary as a background service | [Godde3s/omnirouter](https://github.com/Godde3s/omnirouter) | Release assets — dedicated bump workflow | `brew install coetzeestroom/octavo/omnirouter` |
 
-After installing a shell framework, follow its caveats (`brew info coetzeestroom/octavo/<formula>`) to wire it into your shell config. Webapps are started with `brew services start <formula>`; each runs on its upstream default port (overridable via `~/.homebrew/services/formula.env` — see the caveats) and registers itself on Octavo Deck.
+After installing a shell framework, follow its caveats (`brew info coetzeestroom/octavo/<formula>`) to wire it into your shell config. Webapps are started with `brew services start <formula>`; each runs on its upstream default port (overridable via `~/.homebrew/services/<formula>.env` — see the caveats) and registers itself on Octavo Deck.
 
 ### Octavo Deck (landing page)
 
@@ -84,6 +84,7 @@ brew services start deepseek-harness              # http://127.0.0.1:3080 (open 
 brew install coetzeestroom/octavo/omnirouter
 brew services start omnirouter                    # http://127.0.0.1:7002
 brew tap alecuba16/tap                            # upstream herdr-webui formula (dependency of herdr-service)
+brew trust alecuba16/tap                          # brew 6+ refuses untrusted taps
 brew install coetzeestroom/octavo/herdr-service
 brew services start herdr-service                 # http://127.0.0.1:8787 (override HERDR_WEBUI_PORT if hermes-webui is running)
 
@@ -132,6 +133,6 @@ brew uninstall coetzeestroom/octavo/<formula>
 ```
 
 Notes:
-- Webapp services need no host WebKitGTK/GTK or Rust toolchain anymore. To change a port, add its override variable (shown in `brew info` caveats and on its Octavo Deck card) to `~/.homebrew/services/formula.env`, then `brew services restart <formula>`. Watch the one remaining shared default: `hermes-webui`/`herdr-service` on 8787 — Octavo Deck flags shared ports. (`aoe-dashboard`/`omnirouter` both default upstream to 8080, so the tap assigns them 7001/7002.)
+- Webapp services need no host WebKitGTK/GTK or Rust toolchain anymore. To change a port, add its override variable (shown in `brew info` caveats and on its Octavo Deck card) to `~/.homebrew/services/<formula>.env`, then `brew services restart <formula>`. Watch the one remaining shared default: `hermes-webui`/`herdr-service` on 8787 — Octavo Deck flags shared ports. (`aoe-dashboard`/`omnirouter` both default upstream to 8080, so the tap assigns them 7001/7002.)
 - `kilo-desktop` needs no build toolchain: it unpacks the upstream `.deb` and installs the Electron app, using the host GTK/NSS/libsecret libraries. Expect a ~314 MB download and a ~1.5 GB keg.
 - `freebuff-desktop` is the same shape: no build toolchain, upstream amd64 `.deb` unpacked into the keg, Electron on the host GTK/NSS/libsecret libraries. Expect a ~171 MB download and a ~586 MB keg.

@@ -36,7 +36,7 @@ tap-specific gotchas; keep both in step when the convention changes.
 Not webapps, unchanged: the shell frameworks, and the `.deb` repacks
 `kilo-desktop` / `freebuff-desktop` (native Electron apps, not Pake windows).
 
-## 2. Ports: upstream defaults, `formula.env` overrides, Deck shows effective port
+## 2. Ports: upstream defaults, per-formula env-file overrides, Deck shows effective port
 
 Each formula defines `DEFAULT_PORT` = the upstream default and the service
 must honour an override at run time:
@@ -48,10 +48,13 @@ must honour an override at run time:
   upstream flag/env (`--port`, `--bind`, or `PORT`).
 
 Users override by adding `<NAME>=<port>` to
-`~/.homebrew/services/formula.env` and restarting the service; `brew
-services` injects that file into every service's environment and it survives
-upgrades. Overrides are namespaced because `formula.env` is global to all
-services. Octavo Deck parses the same file, so each card shows the
+`~/.homebrew/services/<formula>.env` and restarting that service. `brew
+services` reads only that service's file (`Library/Homebrew/service.rb`),
+injects it at start, and it survives upgrades; files that are
+group/world-writable (or for root services) are silently skipped, so keep
+env files `0644` or stricter. Overrides stay namespaced so the
+wrapper/Deck mapping is unambiguous. Octavo Deck parses the same
+per-formula file, so each card shows the
 *effective* port, the override that produced it, and a warning when two
 registered apps share a port (today: 8787 `hermes-webui`/`herdr-service`;
 `aoe-dashboard`/`omnirouter` upstream-shared 8080 was de-collided to the
@@ -103,15 +106,18 @@ Deck loader, everything else has a sane fallback — ship them all anyway):
 
 - `id` — stable Deck identity; also the filename stem.
 - `port` — upstream default (an integer; the Deck ignores entries without one).
-- `port_env` — the `formula.env` variable that overrides it (or `null`).
+- `port_env` — the variable in `~/.homebrew/services/<service>.env` that
+  overrides it (or `null`).
 - `service` — the brew service/formula name the Deck's buttons drive.
 - `health` — path probed for the status dot (`/health` where upstream has
   one, else `/`; any HTTP response counts as responding).
 - `auth` — `"none"`, or `"dsh-token-log"` / `"token-log"` for
   token-redirect apps (§5; the two names are the same mechanism, kept
   distinct only to show which upstream minted the token).
+- `token_param` — launch-token query parameter for token-log apps
+  (default `"token"`; ccr uses `"ccr_web_token"`).
 - `logs` — brew-prefix-relative log paths for the log viewer and (for
-  `dsh-token-log`) token extraction. Must match the formula's `service`
+  token-log apps) token extraction. Must match the formula's `service`
   `log_path`/`error_log_path` under `var/log/`.
 
 Every webapp formula's `test do` parses its registry file back and asserts
@@ -127,9 +133,11 @@ no dependencies beyond `python@3.13`). Edit the heredoc directly; keep its
 the same convention, so the Deck lists itself.
 
 Discovery is request-time: glob `<brew-prefix>/opt/*/share/octavo-deck/*.json`
-(keg entries override a small built-in seed inside the server — keep the seed
-in step when a default port/log path changes; it exists so cards still show
-for installs predating the convention and for `--no-link` kegs). Brew prefix
+(keg entries win; a small built-in seed inside the server fills in
+*installed* formulae that predate registry files — seed cards are filtered
+by installation evidence (`opt/<service>` or `Cellar/<service>` presence),
+so uninstalling removes the card even for seed-only apps; keep the seed in
+step when a default port/log path changes). Brew prefix
 resolves from `OCTAVO_DECK_PREFIX` → `HOMEBREW_PREFIX` → the `brew` on PATH →
 known prefixes; `OCTAVO_DECK_PORT`/`--port` set the listen port (the
 `test do` fixture uses both hooks with a fake prefix, fake keg entry and fake
@@ -139,7 +147,7 @@ log, and exercises every endpoint below).
 |---|---|---|
 | `GET /` | — | The SPA. A per-process token is injected into the page JS. |
 | `GET /healthz` | — | `{"ok": true, "version": …}` for tests/probes. |
-| `GET /go/<id>` | loopback Host only | 302 to the app URL — or, for `dsh-token-log`, to the freshest token URL from its logs (§5). |
+| `GET /go/<id>` | loopback Host only | 302 to the app URL — or, for token-log apps, to the freshest token URL from its logs (§5). |
 | `GET /api/apps` | token | Registry views incl. effective port, override flag, brew-service status (`brew services list --json`, cached 10 s). |
 | `GET /api/status` | token | Parallel HTTP probes of every app's `health` path: `{up, code, ms}`. |
 | `GET /api/logs/<id>?lines=N` | token | Tail (last ≤1000 lines of the last 256 KB) of each registered log file. |
@@ -147,7 +155,13 @@ log, and exercises every endpoint below).
 
 Security model: bind `127.0.0.1` only (the server refuses non-loopback
 hosts outright); `/api/*` requires the per-process token header (403
-otherwise) and a loopback `Host` header (421 otherwise). The token is only
+otherwise) and a loopback `Host` header (421 otherwise). Known residual
+risk (accepted, documented): TCP loopback offers no peer-credential check
+(`SO_PEERCRED` is AF_UNIX-only and returns anonymous creds on TCP), so any
+*other local OS account* that can fetch `/` can also fetch the page token
+and drive registered services/read logs as the Deck's owner. The Deck
+assumes a single-user machine — don't run it on shared machines. The token
+is only
 ever served over loopback, which is what stops a random local web page from
 driving `brew services` or reading logs through the Deck. `GET /go/<id>`
 can't carry the header (browser navigation) — it only redirects, and its
@@ -196,7 +210,7 @@ apps and are not shimmed.
    override at run time (§2). Document collisions in the caveats.
 3. Ship the §3 registry entry; assert it in `test do`.
 4. Caveats in the standard shape: `brew services` commands, default URL,
-   `formula.env` override line, Octavo Deck mention.
+   `~/.homebrew/services/<formula>.env` override line, Octavo Deck mention.
 5. Add the seed entry to the Deck server (same defaults) so the card shows
    even before the keg entry exists; update both if a default ever changes.
 6. Add `test-<formula>.yml` (copy the shape from `test-octavo-deck.yml`)
@@ -217,8 +231,10 @@ apps and are not shimmed.
   files instead of runtime discovery, with service status merged opportunistically.
 - **Wrapper kegs need a real file** (`SERVICE_WRAPPER`/`REPLACED` markers);
   `INSTALL_RECEIPT.json` does not satisfy the empty-installation check.
-- **`formula.env` is the persistent override channel**: it survives upgrades,
-  is injected at service start, and is parseable by the Deck — one file, no
-  per-formula config edits, works for native env vars and wrapper-mapped ones.
+- **Per-formula `<formula>.env` files are the persistent override channel**:
+  brew services reads only `services/<formula>.env` for each service (there
+  is no shared file — verified in `service.rb`), injects it at start, it
+  survives upgrades, and the Deck parses the same files. Group/world-writable
+  env files are silently skipped.
 - **`subprocess` brew calls need `HOMEBREW_NO_AUTO_UPDATE=1`** on request
   paths, or a cold cache stalls the Deck (§4).

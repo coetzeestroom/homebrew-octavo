@@ -15,7 +15,7 @@ class DeepseekHarness < Formula
   depends_on "node"
 
   # `dsh web` with no --port listens on 3080 (verified against 0.2.2-rc.1).
-  # Override with DSH_WEB_PORT in formula.env; the serve wrapper passes it
+  # Override with DSH_WEB_PORT in deepseek-harness.env; the serve wrapper passes it
   # through as --port. Octavo Deck resolves the same variable for its card.
   DEFAULT_PORT = 3_080
 
@@ -89,7 +89,7 @@ class DeepseekHarness < Formula
         grep -o 'http://[^ ]*token=[^ ]*' "#{var}/log/deepseek-harness.log" | tail -1
 
       Port override: add DSH_WEB_PORT=<port> to
-      ~/.homebrew/services/formula.env and restart the service.
+      ~/.homebrew/services/deepseek-harness.env and restart the service.
     EOS
   end
 
@@ -103,6 +103,7 @@ class DeepseekHarness < Formula
     registry = JSON.parse((share/"octavo-deck/deepseek-harness.json").read)
     assert_equal "deepseek-harness", registry["id"]
     assert_equal 3_080, registry["port"]
+    assert_equal "DSH_WEB_PORT", registry["port_env"]
     assert_equal "dsh-token-log", registry["auth"]
   end
 end

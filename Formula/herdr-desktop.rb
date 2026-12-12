@@ -4,6 +4,7 @@ class HerdrDesktop < Formula
   url "https://github.com/alecuba16/herdr-webui/releases/download/v0.7.60/herdr-webui-linux-x86_64.tar.gz"
   sha256 "2f1fb2eac137048c93e044a3025c6ca5a819cf6076e1b8101c15d98bd9bdc2ac"
   license "MIT"
+  revision 1
 
   deprecate! date:                "2026-12-12",
              because:             "has been renamed to `herdr-service`",

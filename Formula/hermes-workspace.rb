@@ -14,7 +14,7 @@ class HermesWorkspace < Formula
   depends_on "node"
 
   # Upstream default port (`process.env.PORT || "3000"` in server-entry.js).
-  # Override with HERMES_WORKSPACE_PORT in formula.env; the serve wrapper
+  # Override with HERMES_WORKSPACE_PORT in hermes-workspace.env; the serve wrapper
   # maps it to the PORT the upstream server reads.
   DEFAULT_PORT = 3_000
 
@@ -100,7 +100,7 @@ class HermesWorkspace < Formula
       is registered with Octavo Deck (`brew services start octavo-deck`).
 
       The Workspace is a control plane for a Hermes Agent gateway. Point it
-      at your gateway in ~/.homebrew/services/formula.env, e.g.:
+      at your gateway in ~/.homebrew/services/hermes-workspace.env, e.g.:
 
         HERMES_API_URL=http://127.0.0.1:8642
         HERMES_DASHBOARD_URL=http://127.0.0.1:9119
@@ -108,7 +108,7 @@ class HermesWorkspace < Formula
       then restart the service. Without a gateway the UI still opens and
       reports the agent as offline.
 
-      Port override: add HERMES_WORKSPACE_PORT=<port> to formula.env and
+      Port override: add HERMES_WORKSPACE_PORT=<port> to hermes-workspace.env and
       restart the service. Octavo Deck shows the effective port.
     EOS
   end

@@ -28,12 +28,17 @@ class HermesDashboard < Formula
       Run `brew services start hermes-dashboard` to start the dashboard.
     EOS
 
-    hermes_bin = "#{Dir.home}/.hermes/hermes-agent/venv/bin/hermes"
+    # Resolve the Hermes home at service start, not install time: brew
+    # installs with HOME pointed at a temp buildpath, so baking Dir.home
+    # into a script here would point at a deleted temp dir. The service
+    # block sets HERMES_HOME, evaluated at `brew services start` time.
     (libexec/"hermes-dashboard-serve").write <<~SH
       #!/usr/bin/env bash
       set -euo pipefail
-      exec "#{hermes_bin}" dashboard --port "${HERMES_DASHBOARD_PORT:-9119}" \\
-        --host 127.0.0.1 --no-open --insecure
+      HERMES_HOME="${HERMES_HOME:-${HOME}/.hermes}"
+      exec "${HERMES_HOME}/hermes-agent/venv/bin/hermes" dashboard \
+        --port "${HERMES_DASHBOARD_PORT:-9119}" --host 127.0.0.1 \
+        --no-open --insecure
     SH
     chmod 0755, libexec/"hermes-dashboard-serve"
 
@@ -86,7 +91,7 @@ class HermesDashboard < Formula
       registered with Octavo Deck (`brew services start octavo-deck`).
 
       Port override: add HERMES_DASHBOARD_PORT=<port> to
-      ~/.homebrew/services/formula.env and restart the service. Note
+      ~/.homebrew/services/hermes-dashboard.env and restart the service. Note
       hermes-workspace expects the dashboard at :9119 by default; update
       its HERMES_DASHBOARD_URL if you move the dashboard.
 
@@ -99,6 +104,7 @@ class HermesDashboard < Formula
 
     assert_path_exists libexec/"SERVICE_WRAPPER"
     assert_predicate libexec/"hermes-dashboard-serve", :executable?
+    assert_match "HERMES_HOME", (libexec/"hermes-dashboard-serve").read
 
     registry = JSON.parse((share/"octavo-deck/hermes-dashboard.json").read)
     assert_equal "hermes-dashboard", registry["id"]
