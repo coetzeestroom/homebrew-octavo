@@ -1,6 +1,6 @@
 # AGENTS.md — homebrew-octavo
 
-A Homebrew **tap** (custom repository of formulae) distributing upstream shell frameworks (`oh-my-zsh`, `oh-my-bash`, `oh-my-fish`) via `brew install`, plus `brew services` wrappers (`hermes-dashboard`, `ccr-service`), and the Pake desktop wrappers (`deepseek-harness-desktop`, `hermes-webui-desktop`, `hermes-workspace-desktop`).
+A Homebrew **tap** (custom repository of formulae) distributing upstream shell frameworks (`oh-my-zsh`, `oh-my-bash`, `oh-my-fish`) via `brew install`, plus local webapps run as `brew services` and registered on the **Octavo Deck** landing page (`octavo-deck`), and two repackaged Electron desktop apps (`kilo-desktop`, `freebuff-desktop`). The old Pake/Tauri desktop wrappers are gone: the `*-desktop` names that used to be Pake windows are now deprecated shims pointing at their service replacements (see `octavo-deck.md`).
 
 ## Project structure
 
@@ -9,17 +9,18 @@ Formula/
 ├── oh-my-zsh.rb    # ohmyzsh/ohmyzsh — untagged, pinned commit
 ├── oh-my-bash.rb   # ohmybash/oh-my-bash — untagged, pinned commit
 ├── oh-my-fish.rb   # oh-my-fish/oh-my-fish — tagged releases (v8+)
-├── hermes-dashboard.rb  # NousResearch/hermes-agent — tagged releases (v2026.8.31+), brew services wrapper
-├── ccr-service.rb  # musistudio/claude-code-router — tagged releases (v3.1.3+), brew services wrapper; depends on homebrew-core's claude-code-router
-├── deepseek-harness-desktop.rb  # @deepseek-ai/dsh npm tarball — Pake/Tauri window around `dsh web`; Linux only
+├── octavo-deck.rb  # this tap — landing page + registry for the webapp services below
+├── hermes-dashboard.rb  # NousResearch/hermes-agent — tagged releases (v2026.8.31+), service wrapper; depends on (not-yet-tapped) hermes-agent
+├── ccr-service.rb  # musistudio/claude-code-router — tagged releases (v3.1.3+), service wrapper; depends on homebrew-core's claude-code-router
+├── aoe-dashboard.rb  # agent-of-empires/agent-of-empires — tagged releases, service wrapper; depends on homebrew-core's aoe
+├── herdr-service.rb  # alecuba16/herdr-webui — service wrapper; depends on alecuba16/tap/herdr-webui (upstream formula, tapped separately)
+├── hermes-webui.rb  # nesquena/hermes-webui — Python WebUI payload + service
+├── hermes-workspace.rb  # outsourc-e/hermes-workspace — bundled SSR payload + service
+├── deepseek-harness.rb  # @deepseek-ai/dsh npm tarball — `dsh web` payload + service
+├── omnirouter.rb  # Godde3s/omnirouter tarball binary + service; Linux only
 ├── kilo-desktop.rb  # Kilo-Org/kilo-desktop .deb — repackaged Electron app; Linux amd64 only
 ├── freebuff-desktop.rb  # CodebuffAI/codebuff-community .deb — repackaged Electron app; Linux amd64 only
-├── hermes-webui-desktop.rb  # nesquena/hermes-webui — Pake window around the Python WebUI; Linux only
-├── hermes-workspace-desktop.rb  # outsourc-e/hermes-workspace — Pake window around the TanStack Start SSR server; Linux only
-├── ccr-desktop.rb  # STUB: desktop window for Claude Code Router web UI (to be completed)
-├── omnirouter-desktop.rb  # STUB: desktop window for OmniRouter web UI (to be completed)
-└── herdr-desktop.rb  # STUB: desktop window for Herdr web UI (to be completed)
-└── aoe-desktop.rb  # Pake window around Agent of Empires (aoe serve); Linux only
+└── *-desktop.rb (aoe/ccr/deepseek-harness/herdr/hermes-webui/hermes-workspace/omnirouter)  # DEPRECATED shims: depend on the service replacement, install nothing else
 ```
 
 ## Essential commands
@@ -46,8 +47,10 @@ All formulae follow the same pattern:
 ### Versioning
 
 - **oh-my-zsh** and **oh-my-bash**: upstream doesn't tag releases. Version is the commit date (`YYYY-MM-DD` format). `livecheck` is explicitly skipped. Updating means picking a new commit hash, computing the tarball checksum, and setting version to the commit date.
-- **oh-my-fish**, **hermes-dashboard**, **ccr-service**, **hermes-webui-desktop**, and **hermes-workspace-desktop**: upstream tags releases. Version follows the upstream tag. Homebrew auto-detects tags via `livecheck`.
-- **deepseek-harness-desktop**: version tracks the npm `latest` dist-tag of `@deepseek-ai/dsh` exactly. `url` is the registry tarball (`https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-<version>.tgz`) and `livecheck` reads `version` from `https://registry.npmjs.org/@deepseek-ai/dsh/latest` with the `:json` strategy. The dedicated `bump-deepseek-harness-desktop.yml` workflow opens the bump PR.
+- **oh-my-fish**, **hermes-dashboard**, **ccr-service**, **aoe-dashboard**, **hermes-webui**, and **hermes-workspace**: upstream tags releases. Version follows the upstream tag. Homebrew auto-detects tags via `livecheck`.
+- **deepseek-harness**: version tracks the npm `latest` dist-tag of `@deepseek-ai/dsh` exactly. `url` is the registry tarball (`https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-<version>.tgz`) and `livecheck` reads `version` from `https://registry.npmjs.org/@deepseek-ai/dsh/latest` with the `:json` strategy. The dedicated `bump-deepseek-harness.yml` workflow opens the bump PR.
+- **omnirouter** and **herdr-service**: `url` is a versioned release-asset tarball (not an archive of the tag), so generic `brew bump` cannot construct the new URL from the tag alone; each keeps a dedicated per-formula bump workflow (`bump-omnirouter.yml`, `bump-herdr-service.yml`) running `brew bump` for that formula.
+- **octavo-deck**: ships inside this tap — the server code lives in the formula's `install` heredoc, the `url` is a fetch formality pinned to a tap commit (like the other wrappers), `livecheck` is skipped, and `version` is bumped by hand in the formula.
 - **kilo-desktop**: version tracks **stable** GitHub releases of `Kilo-Org/kilo-desktop` (the frequent `-preview-` tags are marked prerelease and ignored). `url` points at the versioned amd64 `.deb` asset, `livecheck` scrapes `https://github.com/Kilo-Org/kilo-desktop/releases/latest` with `strategy :page_match` (the GitHub API is blocked, see below), and the version is inferred from the URL (do not add a `version` line). The dedicated `bump-kilo-desktop.yml` workflow opens the bump PR.
 - **freebuff-desktop**: version tracks the `freebuff-desktop-v*` **prerelease** tags of `CodebuffAI/codebuff-community` — upstream publishes every desktop build as a prerelease there, so `releases/latest` and the `:github_latest`/`:github_releases` strategies never see them. `url` points at the versioned `Freebuff-<version>-linux-amd64.deb` asset, `livecheck` uses `strategy :header_match` against `https://freebuff.com/api/desktop/download/linux` (which 302s to the current asset; the version is matched from the asset filename in the response headers, because Homebrew merges redirect headers and the first `Location` tag is overwritten by the signed URL), and — unlike kilo-desktop — the version is stated explicitly with a `version` line, because Homebrew mis-detects `Freebuff-<version>-linux-amd64.deb` as version `64` (from `amd64`). The dedicated `bump-freebuff-desktop.yml` workflow reads that same redirect (capturing the first `Location` header, before it is signed) to open the bump PR, passing `--version`.
 
@@ -61,7 +64,10 @@ end
 
 Shell frameworks use `libexec.install Dir["*"]` — never `prefix.install` or `bin.install`. The frameworks are sourced by the user's shell, not symlinked into PATH.
 
-**`hermes-dashboard` and `ccr-service` are exceptions**: they use the `service` block to define a `brew services`-managed process (generates a launchd plist on macOS, a systemd unit on Linux) rather than downloading and installing source code. The `url` is a formality pointing to the upstream repo. `hermes-dashboard` depends on `hermes-agent` (not yet in the tap); `ccr-service` depends on `claude-code-router` from homebrew-core, which installs the `ccr` npm CLI.
+**Webapp service formulae are the other exceptions**: they use the `service` block to define a `brew services`-managed process (generates a launchd plist on macOS, a systemd unit on Linux). Two shapes:
+
+- **Type 2 (binary already packaged upstream)**: `aoe-dashboard` (depends_on homebrew-core `aoe`), `ccr-service` (depends_on homebrew-core `claude-code-router`, which installs the `ccr` npm CLI), `hermes-dashboard` (depends_on `hermes-agent`, not yet in any tap — declared preemptively), and `herdr-service` (depends_on `herdr-webui` from `alecuba16/tap`, deliberately not re-packaged here under the same name). These install only a marker/wrapper script, the `service` block, and their Octavo Deck registry entry. The `url` is a formality pointing at the upstream repo.
+- **Type 3 (formula installs the payload)**: `hermes-webui` (Python tree + venv), `hermes-workspace` (pnpm-built SSR bundle), `deepseek-harness` (npm tree), `omnirouter` (tarball binary). Each installs its payload into `libexec`/`bin`, a small `libexec/<app>-serve` wrapper as the service entry point, and its Deck registry entry.
 
 ### Caveats pattern
 
@@ -71,43 +77,53 @@ Shell framework formulae have a `caveats` block that tells the user:
 3. How to disable the framework's built-in auto-updater (since Homebrew manages updates).
 4. Where runtime data goes (read-only Cellar workaround).
 
-**`hermes-dashboard` and `ccr-service`**: caveats show `brew services start/stop/restart` commands plus the service's listening ports.
+**Webapp services**: caveats show `brew services start/stop/restart` commands, the upstream-default listening port, the `formula.env` variable that overrides it, and the Octavo Deck registration. Keep that shape for any new webapp formula.
 
-### deepseek-harness-desktop (Pake window)
+### Webapp services (the Octavo Deck pattern)
 
-This formula is the only one that compiles a native app during `brew install`:
+Every local webapp in this tap runs as a `brew services` process on its **upstream default port** and registers a card on Octavo Deck by installing one JSON file into its own keg at `share/octavo-deck/<id>.json`. Full design (schema, endpoints, security model, the checklist for adding a new webapp): **`octavo-deck.md`**.
 
-1. `system "npm", "install", *std_npm_args` installs `@deepseek-ai/dsh` into `libexec/lib/node_modules`, and `bin.install_symlink libexec/"bin/dsh"` exposes the CLI on `PATH`.
-2. The icon is copied from `dsh-web-frontend/dist/icon-512.png` inside the npm tree.
-3. `pake http://127.0.0.1:64711/ --no-bundle ...` compiles the Tauri/WebKitGTK binary; the resulting `*-binary` is installed as `libexec/deepseek-harness-app`.
-4. `libexec/auth-redirect.mjs` is a loopback sidecar, and `bin/deepseek-harness-desktop` is a bash wrapper that starts `dsh web`, waits for its printed `?token=` URL, starts the sidecar, launches the window, and kills all of them on exit.
+Registry entry fields: `id`, `title`, `description`, `glyph`, `port` (upstream default), `port_env`, `path`, `service` (brew service/formula name), `health`, `auth` (`none` or `dsh-token-log`), `logs` (brew-prefix-relative `var/log/...` paths). Type-2 wrappers and type-3 payload formulae both ship one; the `test do` block parses it back and asserts `id`/`port`/`port_env` so a drifted entry fails CI.
 
-Lifecycle details worth remembering:
+**Ports are upstream defaults, overridable per app.** Each formula has a `DEFAULT_PORT` constant and the service must consume the override at run time, via whichever mechanism the upstream supports: a native env var the binary already reads (don't pass an explicit `--port` flag that would shadow it), or the `libexec/<app>-serve` wrapper mapping the namespaced `<APP>_PORT` onto the upstream flag/env. Users override by adding `<NAME>=<port>` to `~/.homebrew/services/formula.env` and restarting the service; `brew services` injects that file into every service's environment on start/restart and it survives upgrades. Octavo Deck parses the same file, so cards show the *effective* port (plus a warning when two apps share one).
 
-- **Auth cannot be disabled.** `dsh web` mints a random per-process launch token and prints `http://127.0.0.1:<port>/?token=<token>`. Only that URL (or a signed cookie backed by `$DSH_HOME/.credentials.yaml`) is accepted; plain `/` returns HTTP 401. Pake bakes its URL at compile time, so the redirect sidecar serves the stale URL and 302s the window to the freshly printed one.
-- **`dsh web` must use `--no-open`**, otherwise it also opens the system browser.
-- **The sidecar port is baked in** (`64711`); the web port can be overridden at runtime with `DSH_DESKTOP_PORT` (default `64710`). Both defaults sit above the Linux ephemeral range (32768-60999).
-- **`flock` on `${XDG_RUNTIME_DIR:-$TMPDIR}/deepseek-harness-desktop-$UID.lock`** refuses a second concurrent launch.
-- **`--multi-window`, `--no-restore-last-url`** keep the window pointing at the redirect sidecar instead of restoring a stale URL.
-- The desktop entry is written to `share/applications` in the keg (keg-linked into `$(brew --prefix)/share/applications`). It does **not** appear in KDE/GNOME menus unless `$(brew --prefix)/share` is in `$XDG_DATA_DIRS` or the entry is linked into `~/.local/share/applications` by hand — see the `post_install_steps` gotcha below. The caveats spell out both options.
+| App (service) | Default port | Override env | Override mechanism |
+|---|---|---|---|
+| `octavo-deck` | 64700 | `OCTAVO_DECK_PORT` | server env/`--port` |
+| `aoe-dashboard` | 8080 | `AOE_SERVE_PORT` | native `aoe serve` env |
+| `ccr-service` | 3458 UI (gateway 3456) | `CCR_WEB_PORT` | native `ccr serve` env |
+| `hermes-dashboard` | 9119 | `HERMES_DASHBOARD_PORT` | serve wrapper `--port` |
+| `hermes-webui` | 8787 | `HERMES_WEBUI_PORT` | native server env |
+| `hermes-workspace` | 3000 | `HERMES_WORKSPACE_PORT` | serve wrapper → `PORT` |
+| `deepseek-harness` | 3080 | `DSH_WEB_PORT` | serve wrapper `--port` |
+| `omnirouter` | 8080 ⚠ collides with aoe | `OMNIROUTER_PORT` | serve wrapper → `PORT` |
+| `herdr-service` | 8787 ⚠ collides with hermes-webui | `HERDR_WEBUI_PORT` | serve wrapper `--bind` |
 
-**System build prerequisites are deliberately not Homebrew dependencies.** Tauri links against the host's WebKitGTK/GTK stack, and bundling 2 GB of WebKit into the tap is undesirable. Homebrew's `rust` keg also drags in LLVM, so Rust is treated the same way. `check_system_dependencies!` runs first in `install`, checks `REQUIRED_PKG_CONFIG_MODULES` (`gtk+-3.0`, `javascriptcoregtk-4.1`, `libsoup-3.0`, `librsvg-2.0`, `openssl`, `webkit2gtk-4.1`) with the host `/usr/bin/pkg-config`, checks for `cargo`/`rustc` >= `RUST_MIN_VERSION` (1.77), and `odie`s with the commands for `/etc/os-release`:
+Known collisions are deliberate upstream defaults, not mistakes: only run one of `aoe-dashboard`/`omnirouter` on 8080 and one of `hermes-webui`/`herdr-service` on 8787 unless you override a port. Gateway ports other tools hard-code (`ccr` 3456, hermes-dashboard 9119) must not move casually.
 
-```sh
-# Arch / CachyOS / EndeavourOS / Manjaro
-sudo pacman -S --needed base-devel webkit2gtk-4.1 gtk3 librsvg libayatana-appindicator openssl xdotool rust curl wget file
+**Type-3 payload notes** (the payload half of the old Pake formulae, minus the window):
 
-# Debian / Ubuntu / Mint / Pop!_OS
-sudo apt update && sudo apt install -y build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev rustc cargo curl wget file
+- `hermes-webui`: `Dir["*.py"]` glob + `api/static/scripts`, `.venv` with only the `pyyaml` resource (see its gotchas). The serve wrapper just `cd`s into libexec and execs the venv python; host/port come from the server's own env handling.
+- `hermes-workspace`: pnpm install/build + esbuild bundle unchanged (see its gotchas). The serve wrapper pins `HOST=127.0.0.1` (upstream refuses non-loopback binds without a password — keep it that way), maps `HERMES_WORKSPACE_PORT` → `PORT`, sets `NODE_ENV=production`, and `cd`s into libexec so `skills/` resolves.
+- `deepseek-harness`: npm install + tree trim unchanged. Serve wrapper: `dsh web --no-open --port "${DSH_WEB_PORT:-3080}"`. `std_npm_args` passes `--ignore-scripts` on purpose — `node-pty` ships prebuilt binaries, so don't add `--build-from-source`/`--foreground-scripts` "fixes".
+- `omnirouter`: tarball binary into `bin/omnirouter`; serve wrapper maps `OMNIROUTER_PORT` → `PORT` (the binary reads bare `PORT`, which must not be set globally in `formula.env` for other services' sake).
 
-# Fedora / RHEL / Rocky / Alma
-sudo dnf install -y webkit2gtk4.1-devel openssl-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel gcc gcc-c++ make pkgconf-pkg-config rust cargo curl wget file
+### octavo-deck (landing page + registry)
 
-# openSUSE
-sudo zypper install -y webkit2gtk4.1-devel libopenssl-devel libayatana-appindicator3-devel librsvg-devel libxdo-devel gcc gcc-c++ make pkg-config rust cargo curl wget file
-```
+`octavo-deck` is a loopback-only landing page at `http://127.0.0.1:64700` listing every registered webapp as a card: effective port, live responding/not-responding dot (HTTP probe of each app's `health` path), brew-service state (`brew services list --json`, merged in `/api/apps`), shared-port warnings, and Start/Stop/Restart/Logs actions. `bin/octavo-deck` plus the keg `.desktop` entry are its "application" face — no compiled window.
 
-Those libraries are needed at run time too, so they must not be removed after the build. `libappindicator-gtk3` does not exist on CachyOS; `libayatana-appindicator` is the package there. A rustup toolchain works too (`install` prepends `dirname(cargo)` to the build `PATH`), but the version check still runs.
+Implementation facts that matter when editing it:
+
+- Single formula file: `install` writes a Python-stdlib-only server (`libexec/octavo-deck.py`, inline HTML/CSS/JS in the same file) from a quoted heredoc. There is no build step and no sub-source-tree to keep in sync — edit the heredoc in `Formula/octavo-deck.rb` directly, and keep the Python `VERSION` in step with the formula `version` when bumping.
+- Discovery is a request-time glob of `<prefix>/opt/*/share/octavo-deck/*.json` (keg files win over a small built-in seed in the server). Uninstalling a formula removes its card because the entry lives in its keg; an unlinked keg (`--no-link`) is invisible, which the seed masks for the known apps.
+- Mutating/log APIs require the per-process token injected into the served page (`X-Octavo-Deck-Token` header, 403 without it) and a loopback `Host` header (421 otherwise); the server also refuses to bind non-loopback hosts. Service actions shell out to `brew services <action> <service>` with the service name taken only from registry entries (allowlist), always with `HOMEBREW_NO_AUTO_UPDATE=1` so a cold cache can't turn a click into an API download.
+- `GET /go/<id>` is the one unauthenticated route (browser navigation can't send the header): a plain 302 to the app URL, except `auth: "dsh-token-log"` apps, where it extracts the freshest `?token=` URL from the app's service logs and 302s there. Loopback-only is the trust boundary; don't expose the port.
+- Testability hooks: `OCTAVO_DECK_PREFIX` overrides brew-prefix discovery and `OCTAVO_DECK_PORT`/`--port` the listen port, so `test do` boots the real server against a fixture prefix (fake keg entry + fake log) and asserts `/healthz`, token auth, `/api/apps`, the `/go` redirect, log tailing, and the 403 on unauthenticated POST. `brew_prefix()` otherwise derives from `HOMEBREW_PREFIX`, then the `brew` on PATH, then known prefixes.
+
+### deepseek-harness (service, token auth)
+
+`dsh web` mints a random per-process launch token, prints `http://127.0.0.1:<port>/?token=<token>` once at startup, and answers plain `/` with 401 — auth cannot be disabled (a signed cookie backed by `$DSH_HOME/.credentials.yaml` only helps after a token exchange). As a long-lived service there is no window to redirect: Octavo Deck's `/go/deepseek-harness` extracts the latest token URL from `var/log/deepseek-harness.log`/`.err` and 302s to it, which is why the registry entry carries `auth: "dsh-token-log"` and both log paths. The token also lands in those logs (loopback service logs; the Deck log viewer is token-gated). Manual fallback is in the caveats (`grep -o 'http://[^ ]*token=[^ ]*' ... | tail -1`). `dsh web` must keep `--no-open` in the service wrapper or it opens the system browser on every restart.
+
 
 ### kilo-desktop (deb repack)
 
@@ -115,12 +131,12 @@ This formula does not build or wrap anything: it downloads the official amd64 `.
 
 1. `ar x cached_download` unpacks the Debian archive, then `tar -xf data.tar.*` expands it (`binutils` and `xz` are build dependencies).
 2. The contents of `usr/lib/kilo-desktop` are installed into `libexec`; `bin/kilo-desktop` is a two-line launcher that `exec`s `#{opt_libexec}/kilo-desktop --no-sandbox "$@"`.
-3. The 1024×1024 icon is installed under `share/icons/hicolor`, and a desktop entry with an absolute `Exec`/`Icon` is written to `share/applications` (keg-linked into `$(brew --prefix)/share/applications`); like the Pake formulae, menu visibility needs `$XDG_DATA_DIRS` or a hand-made link — see the gotcha below.
+3. The 1024×1024 icon is installed under `share/icons/hicolor`, and a desktop entry with an absolute `Exec`/`Icon` is written to `share/applications` (keg-linked into `$(brew --prefix)/share/applications`); menu visibility needs `$XDG_DATA_DIRS` or a hand-made link — see the gotcha below.
 
 Things to remember:
 
 - **Sandbox**: the deb ships `chrome-sandbox` mode `0755` and has no `postinst`, and Homebrew cannot make it setuid root, so `--no-sandbox` is required on distros that restrict unprivileged user namespaces (Ubuntu 23.10+).
-- **Host runtime libraries**: GTK 3, NSS, libsecret, libnotify and AT-SPI are treated as system prerequisites (like the Pake formulae) rather than Homebrew dependencies, to avoid a large GUI dependency graph.
+- **Host runtime libraries**: GTK 3, NSS, libsecret, libnotify and AT-SPI are treated as system prerequisites rather than Homebrew dependencies, to avoid a large GUI dependency graph.
 - **No bottle**: the download is ~314 MB and the installed keg is ~1.5 GB, so the formula installs from source and `test-kilo-desktop.yml` only installs and tests.
 - **Stable channel only**: upstream publishes preview builds several times a day; they are marked prerelease on GitHub and deliberately ignored.
 - **No `version` line**: Homebrew detects `1.0.0` from the asset filename, and an explicit `version` fails `brew audit` as redundant. For the same reason the bump workflow calls `brew bump-formula-pr` with `--url` but **without** `--version`.
@@ -145,13 +161,13 @@ Things to remember:
 - **License**: the deb declares `License: unknown` and the binary is proprietary, hence `license :cannot_represent` (the MIT `license` field on the `codebuff-community` repo describes that showcase repo, not the desktop binary).
 - **Prerelease channel is the release channel**: every `freebuff-desktop-v*` tag the website's download endpoint points at is marked prerelease on GitHub. That is upstream's stable distribution channel, not a beta to filter out.
 
-### hermes-webui-desktop (Pake window)
+### hermes-webui (service)
 
 Wraps `nesquena/hermes-webui`, a dependency-light Python server (`server.py` + `api/` + `static/`) with no build step:
 
 1. Every top-level `*.py` module is installed into `libexec` along with `api/`, `static/` and `scripts/`; docs, tests, container files and Nix expressions stay out of the installed payload. Use `Dir["*.py"]` rather than a file list: upstream adds startup modules (e.g. `startup_memory_limits.py` in v0.52.757) that `server.py` imports at module scope, and a missing one makes the server exit before it binds the port.
 2. `virtualenv_create(libexec/".venv", "python@3.13")` plus the `pyyaml` resource provide the only hard dependency. The venv is named `.venv` on purpose: `api/config.py` resolves `REPO_ROOT/.venv` when it looks for a Python interpreter.
-3. `pake http://127.0.0.1:64740/ ...` compiles the window, and `bin/hermes-webui-desktop` starts `server.py`, waits for the port, launches the window, and kills the server when the window closes.
+3. The service entry point is `libexec/hermes-webui-serve` (cd into libexec, exec the venv python on `server.py`; host/port come from the server's own `HERMES_WEBUI_HOST`/`HERMES_WEBUI_PORT` env handling, upstream defaults 127.0.0.1:8787).
 4. `test do` boots `server.py` on a free port and asserts `GET /health` returns 200, so CI exercises the real payload after the source build.
 
 Notes:
@@ -160,20 +176,20 @@ Notes:
 - Chat needs a running Hermes Agent gateway; the UI starts without one and reports the agent as offline.
 - Session state follows upstream defaults (`~/.hermes`) unless `HERMES_WEBUI_STATE_DIR` is set.
 
-### hermes-workspace-desktop (Pake window)
+### hermes-workspace (service)
 
 Wraps `outsourc-e/hermes-workspace`, a TanStack Start (Vite) app. `install` is the heaviest build in the tap:
 
 1. `pnpm install --frozen-lockfile` with explicit `--allow-build` flags. pnpm 12 aborts with `ERR_PNPM_IGNORED_BUILDS` unless every scripted dependency was classified: `esbuild` and `unrs-resolver` are allowed, `electron`/`electron-winstaller` are denied. `--store-dir` keeps the store inside `buildpath`.
 2. `pnpm build` writes `dist/client` (static assets) and `dist/server` (the SSR handler).
 3. `pnpm exec esbuild server-entry.js --bundle --format=esm --banner:js=...` bundles the SSR server and every runtime dependency into `libexec/server.mjs` (~21 MB). Shipping `node_modules` instead would be ~1 GB. The banner installs a real `require` via `createRequire`, because CJS dependencies (`react-dom`) call `require` for Node builtins and plain ESM output crashes on them.
-4. The window points at `http://127.0.0.1:64770/`; the wrapper runs `node server.mjs` with `HOST=127.0.0.1`, `PORT`, `NODE_ENV=production` and `cd`s into `libexec` so `skills/` resolves.
+4. The serve wrapper runs `node server.mjs` with `HOST=127.0.0.1` pinned, `PORT` mapped from `HERMES_WORKSPACE_PORT` (upstream default 3000), `NODE_ENV=production`, and `cd`s into `libexec` so `skills/` resolves.
 5. `test do` boots `server.mjs` on a free port and asserts `GET /` returns 200.
 
 Notes:
 
 - `server-entry.js` is upstream's Node HTTP wrapper around `dist/server/server.js`. `node dist/server/server.js` exits immediately and `package.json`'s `start` script still points at a stale `.output/server/index.mjs`, so always go through `server-entry.js`.
-- The Workspace is a control plane for a Hermes Agent gateway: `HERMES_API_URL` (default `http://127.0.0.1:8642`) and `HERMES_DASHBOARD_URL` (default `http://127.0.0.1:9119`). Without a gateway the window still opens and reports the agent as offline.
+- The Workspace is a control plane for a Hermes Agent gateway: `HERMES_API_URL` (default `http://127.0.0.1:8642`) and `HERMES_DASHBOARD_URL` (default `http://127.0.0.1:9119`), both settable via `formula.env`. Without a gateway the UI still opens and reports the agent as offline.
 
 ## Convention: pin commit hashes with `git-synced`
 
@@ -191,18 +207,20 @@ When updating untagged formulae (oh-my-zsh, oh-my-bash), the commit hash used in
 - **`hermes-dashboard` uses `service` block**: The `brew services` system generates a launchd plist on macOS and a systemd unit on Linux. The `environment_variables` and `run` paths use `Dir.home` evaluated at formula load time, so the service file is baked with the full absolute path for the user running `brew services start`.
 - **`hermes-dashboard` uses `std_service_path_env`**: The PATH includes Homebrew's standard service path via `std_service_path_env` helper, prepended with the hermes-agent venv and node binary paths.
 - **`ccr-service` depends on homebrew-core's `claude-code-router`**: The wrapper adds only the `service` block; the dependency installs the `ccr` npm CLI (requires `node`). The service runs `ccr serve --no-open` in the foreground (management UI on port 3458, model gateway on port 3456). `ccr start` must NOT be used in the service block — it daemonizes and would exit, causing a restart loop under `keep_alive`.
-- **Wrapper formulae need a real file in the keg**: Brew's empty-installation check ignores `INSTALL_RECEIPT.json`, so writing that file does not prevent "Empty installation" failures in `brew test-bot`. `ccr-service` installs a `libexec/SERVICE_WRAPPER` marker instead. `hermes-dashboard` still uses the old `INSTALL_RECEIPT.json` pattern and would hit the same failure if test-bot installs it; it also fails `brew audit` on CI because its service command (`~/.hermes/hermes-agent/venv/bin/hermes`) does not exist on the runner.
-- **`deepseek-harness-desktop` needs the host pkg-config**: Homebrew's `pkgconf` only searches its own prefix, so the formula sets `ENV["PKG_CONFIG"] = /usr/bin/pkg-config` before the Pake compile. Without it, Tauri cannot see the system WebKitGTK `.pc` files.
-- **`deepseek-harness-desktop` must redirect `CARGO_TARGET_DIR`**: Pake otherwise writes Cargo's `target/` into the `pake` keg (which is read-only/immutable from Homebrew's point of view). The formula points it at `buildpath/"pake-target"`.
-- **`deepseek-harness-desktop` skips npm install scripts on purpose**: `std_npm_args` passes `--ignore-scripts`, and `node-pty` works because it ships prebuilt `prebuilds/linux-*/pty.node` binaries. Do not add `--build-from-source`/`--foreground-scripts` "fixes"; they pull in a full node-gyp toolchain for no benefit.
-- **`deepseek-harness-desktop` is Linux only**: `depends_on :linux` plus the WebKitGTK stack means `brew audit` on macOS is not meaningful, and macOS `test-bot` skips it. Linux `test-bot` also lacks the system WebKitGTK dev packages, so CI covers tap syntax/style rather than a full compile.
-- **Desktop menu entries cannot be linked into `~/.local/share/applications` from a formula**: `post_install_steps` with `base: :home` / `target_base: :home` looks right, but Homebrew 7 runs formula post-install sandboxed with `HOME` replaced by an `mktmpdir` (`Formula#run_post_install` / `common_sandbox_env`), and `InstallSteps::Runner#root_path` falls back to `Pathname(Dir.home)`, which follows `$HOME` — so the symlink is created in the ephemeral temp home and deleted when it exits, while `brew postinstall` still exits 0. The sandbox also grants no write to the real home (only Cellar/prefix link dirs/temp/cache). Verified with `kilo-desktop` on Homebrew 7.0.21 (2026-12-11): no symlink in the real `~/.local/share/applications` for any desktop formula, despite the entry being valid and keg-linked into `$(brew --prefix)/share/applications`. Do not re-add `post_install_steps` home symlinks; keep the entry in `share/applications` and document `$XDG_DATA_DIRS` / hand-made `ln -s` + `kbuildsycoca6 --noincremental` (KDE) in the caveats, as all eight desktop formulae now do.
-- **`hermes-webui-desktop` only bundles PyYAML**: `resource "pyyaml"` is built from the PyPI sdist into `libexec/.venv`. Adding `cryptography` would require a full Rust/OpenSSL build at install time; password auth covers the gap.
-- **`hermes-webui-desktop` must install new top-level modules**: `server.py` imports sibling modules directly (`startup_memory_limits.py` arrived in v0.52.757), and the formula globs `Dir["*.py"]` so a bump cannot leave one out. The `test do` block writes the server's stdout/stderr to `server.log` and `flunk`s with its contents if `/health` never answers, instead of dying with `NoMethodError` on a nil response.
-- **`hermes-workspace-desktop` needs `--allow-build` flags**: with pnpm 12 a bare `pnpm install --frozen-lockfile` fails on `ERR_PNPM_IGNORED_BUILDS`. Keep esbuild and `unrs-resolver` allowed and electron denied; `--ignore-scripts` does not silence the error.
-- **`hermes-workspace-desktop` bundles the SSR server with esbuild**: the ESM output needs the `--banner:js` `createRequire` shim, otherwise `react-dom` throws `Dynamic require of "util" is not supported`. Re-test `node server.mjs` after upgrading upstream.
-- **Desktop ports**: `deepseek-harness-desktop` 64710/64711, `ccr-desktop` 64720, `omnirouter-desktop` 64730, `hermes-webui-desktop` 64740, `herdr-desktop` 64750, `hermes-workspace-desktop` 64770 — all above the Linux ephemeral range.
-- **`deepseek-harness-desktop` launch failures**: On Wayland with proprietary NVIDIA drivers a blank window usually means DMA-BUF compositing failed; `DSH_DESKTOP_DISABLE_DMABUF=1` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`. A window that does not authenticate means the sidecar port `64711` is occupied by something else.
+- **Wrapper formulae need a real file in the keg**: Brew's empty-installation check ignores `INSTALL_RECEIPT.json`, so writing that file does not prevent "Empty installation" failures in `brew test-bot`. `ccr-service` and `hermes-dashboard` install a `libexec/SERVICE_WRAPPER` marker instead (hermes-dashboard was migrated off `INSTALL_RECEIPT.json` with the Octavo Deck change). `hermes-dashboard` still cannot install anywhere until a `hermes-agent` formula exists to satisfy its preemptive `depends_on`.
+- **`deepseek-harness` skips npm install scripts on purpose**: `std_npm_args` passes `--ignore-scripts`, and `node-pty` works because it ships prebuilt `prebuilds/linux-*/pty.node` binaries. Do not add `--build-from-source`/`--foreground-scripts` "fixes"; they pull in a full node-gyp toolchain for no benefit.
+- **Deprecated `*-desktop` shims**: the seven old Pake names (`aoe-desktop`, `ccr-desktop`, `deepseek-harness-desktop`, `herdr-desktop`, `hermes-webui-desktop`, `hermes-workspace-desktop`, `omnirouter-desktop`) are minimal formulae with `deprecate! ... replacement_formula:` that `depends_on` their service replacement and install only a `libexec/REPLACED` marker, so `brew upgrade <old>` pulls in the replacement; users then `brew uninstall <old>` (the replacement stays). They auto-disable a year after deprecation (Dec 2027) — delete the shim files before then. Shims intentionally ship no Octavo Deck registry entry, or the Deck would show the app twice.
+- **`herdr-service` relies on the upstream tap**: the binary comes from `alecuba16/tap/herdr-webui` (tapped separately; without it, install fails to resolve `herdr-webui`). Never rename our wrapper back to `herdr-webui`: two taps cannot both keg-link `bin/herdr-webui`, and the upstream formula ships its own brew service on the same port — users must start only one of `herdr-service` (this tap, Deck-registered) or `herdr-webui` (upstream). Our wrapper's `url` is only a fetch formality tracking upstream releases.
+- **Octavo Deck shell-outs**: service actions run `brew services` as a subprocess with `HOMEBREW_NO_AUTO_UPDATE=1` (a cold brew cache otherwise turns `/api/apps` into a multi-second API download) and service names allowlisted from registry entries only. The API token rotates every Deck restart and is injected into the served page; `/go/<id>` is unauthenticated by necessity (browser navigation), so the Deck's loopback bind + Host check are the whole trust boundary — never bind it off-loopback or tunnel it.
+- **Octavo Deck registry scan**: entries come from globbing `<prefix>/opt/*/share/octavo-deck/*.json` at request time, so a `--no-link` keg is invisible (the built-in seed masks this for known apps — keep the seed in step when a default port or log path changes). A card's port is the `formula.env`-resolved effective port, not necessarily the keg's `port`.
+- **Desktop menu entries cannot be linked into `~/.local/share/applications` from a formula**: `post_install_steps` with `base: :home` / `target_base: :home` looks right, but Homebrew 7 runs formula post-install sandboxed with `HOME` replaced by an `mktmpdir` (`Formula#run_post_install` / `common_sandbox_env`), and `InstallSteps::Runner#root_path` falls back to `Pathname(Dir.home)`, which follows `$HOME` — so the symlink is created in the ephemeral temp home and deleted when it exits, while `brew postinstall` still exits 0. The sandbox also grants no write to the real home (only Cellar/prefix link dirs/temp/cache). Verified with `kilo-desktop` on Homebrew 7.0.21 (2026-12-11): no symlink in the real `~/.local/share/applications` for any desktop formula, despite the entry being valid and keg-linked into `$(brew --prefix)/share/applications`. Do not re-add `post_install_steps` home symlinks; keep the entry in `share/applications` and document `$XDG_DATA_DIRS` / hand-made `ln -s` + `kbuildsycoca6 --noincremental` (KDE) in the caveats, as the desktop formulae now do.
+- **`hermes-webui` only bundles PyYAML**: `resource "pyyaml"` is built from the PyPI sdist into `libexec/.venv`. Adding `cryptography` would require a full Rust/OpenSSL build at install time; password auth covers the gap.
+- **`hermes-webui` must install new top-level modules**: `server.py` imports sibling modules directly (`startup_memory_limits.py` arrived in v0.52.757), and the formula globs `Dir["*.py"]` so a bump cannot leave one out. The `test do` block writes the server's stdout/stderr to `server.log` and `flunk`s with its contents if `/health` never answers, instead of dying with `NoMethodError` on a nil response.
+- **`hermes-workspace` needs `--allow-build` flags**: with pnpm 12 a bare `pnpm install --frozen-lockfile` fails on `ERR_PNPM_IGNORED_BUILDS`. Keep esbuild and `unrs-resolver` allowed and electron denied; `--ignore-scripts` does not silence the error.
+- **`hermes-workspace` bundles the SSR server with esbuild**: the ESM output needs the `--banner:js` `createRequire` shim, otherwise `react-dom` throws `Dynamic require of "util" is not supported`. Re-test `node server.mjs` after upgrading upstream.
+- **Webapp ports are upstream defaults** (see the table under "Webapp services"): `octavo-deck` 64700 is the only tap-chosen port. 8080 is shared by `aoe-dashboard`/`omnirouter` and 8787 by `hermes-webui`/`herdr-service`; override via `~/.homebrew/services/formula.env` (the Deck resolves and displays the effective port and flags shares). `formula.env` is injected into *every* service's environment, which is why overrides are namespaced (`OMNIROUTER_PORT`, not bare `PORT`) wherever a wrapper can map them.
+- **`deepseek-harness` token failures**: a Deck card that 401s or a `/go/deepseek-harness` 404 means the token line is missing from the service logs — usually the service is stopped, crashed before printing, or its log was rotated (`keep_alive` restarts re-print a fresh token each time; the Deck takes the last match across `var/log/deepseek-harness.log`/`.err` by mtime). Use the Deck Logs view to diagnose instead of guessing.
+- **`octavo-deck` edits**: the server is a quoted heredoc inside `Formula/octavo-deck.rb`; `brew style` checks the Ruby, not the embedded Python/JS, so syntax-check the Python separately (extract the heredoc body) and keep the Python `VERSION` synced with the formula `version`. The `test do` fixture (`OCTAVO_DECK_PREFIX` + fake keg/log) is the fastest way to exercise endpoints in CI.
 - **`kilo-desktop` is a deb repack, not a Pake build**: `ar`/`xz` are build dependencies, and the launcher always passes `--no-sandbox` because the deb's `chrome-sandbox` is not setuid. Do not add a Pake/Rust build step or a bottle here; the installed keg is ~1.5 GB.
 - **`kilo-desktop` must not carry a `version` line**: Homebrew detects `1.0.0` from `kilo-desktop_1.0.0_amd64.deb`, and `brew audit` rejects an explicit version as redundant. The autobump workflow therefore omits `--version` so `bump-formula-pr` does not insert one.
 - **`kilo-desktop --version` launches the app**: it is not a headless version probe, so the formula test checks the installed files instead.
@@ -213,10 +231,11 @@ When updating untagged formulae (oh-my-zsh, oh-my-bash), the commit hash used in
 
 ## CI/CD
 
-- **test-*.yml (test-bot)**: `test-oh-my-*.yml`, `test-ccr-service.yml`, `test-hermes-dashboard.yml` and `test-aoe-dashboard.yml` run `brew test-bot` on `macos-26` and `ubuntu-latest` (inside the Homebrew container) to cover tap syntax and formula installation. There is no longer a single `tests.yml`; the Pake desktop formulae use separate source-build workflows.
-- **test-*-desktop.yml**: One workflow per Pake desktop formula, driven by the composite action in `.github/actions/pake-build/action.yml`. It installs the host build deps, runs `brew install --build-from-source`, and runs `brew test`. These workflows have no registry credentials, artifact upload, formula mutation, or write permissions. Runs on `ubuntu-24.04` (no container), because `actions/checkout` cannot write to the Homebrew container's `/__w` temp dir.
-- **autobump.yml**: Scheduled daily at 14:10 UTC. Runs `brew bump --no-fork --open-pr` to auto-update formulae. Only triggers on PR merge to `main` or schedule.
-- **bump-deepseek-harness-desktop.yml**: Scheduled daily at 15:10 UTC (plus `workflow_dispatch` and pushes touching its own file). Reads the npm `latest` tag for `@deepseek-ai/dsh`, compares it with the version pinned in the formula, then runs `brew bump-formula-pr --write-only --url=... --version=... --no-audit` on branch `bump-deepseek-harness-desktop-<version>` and opens the PR with `gh`. It skips when a PR for that branch already exists.
+- **test-*.yml (test-bot)**: `test-oh-my-*.yml`, `test-ccr-service.yml`, `test-hermes-dashboard.yml` and `test-aoe-dashboard.yml` run `brew test-bot` on `macos-26` and `ubuntu-latest` (inside the Homebrew container) to cover tap syntax and formula installation. There is no longer a single `tests.yml`; the webapp-service and deb-repack formulae use separate source-build workflows below.
+- **test-<formula>.yml (source build)**: One workflow per converted webapp (`test-octavo-deck.yml`, `test-hermes-webui.yml`, `test-hermes-workspace.yml`, `test-deepseek-harness.yml`, `test-omnirouter.yml`, `test-herdr-service.yml`), same shape as `test-kilo-desktop.yml`: `brew style`, `brew audit --new`, `brew livecheck`, `brew install --build-from-source`, `brew test` on `ubuntu-24.04`. No host WebKitGTK/Rust deps anymore (that was the Pake build's composite action, now deleted). The deprecated `*-desktop` shims have no dedicated workflow; tap-syntax coverage comes from the test-bot jobs and the style/audit runs in review.
+- **autobump.yml**: Scheduled daily at 14:10 UTC. Runs `brew bump --no-fork --open-pr` to auto-update formulae. Only triggers on PR merge to `main` or schedule. The tagged-release webapps (`aoe-dashboard`, `ccr-service`, `hermes-dashboard`, `hermes-webui`, `hermes-workspace`, `oh-my-fish`) are bumped here; asset-tarball (`omnirouter`, `herdr-service`), npm (`deepseek-harness`) and deb (`kilo-desktop`, `freebuff-desktop`) formulae keep dedicated bump workflows below. `octavo-deck` is never autobumped (manual version).
+- **bump-deepseek-harness.yml**: Scheduled daily at 15:10 UTC (plus `workflow_dispatch` and pushes touching its own file). Reads the npm `latest` tag for `@deepseek-ai/dsh`, compares it with the version pinned in the formula, then runs `brew bump-formula-pr --write-only --url=... --version=... --no-audit` on branch `bump-deepseek-harness-<version>` and opens the PR with `gh`. It skips when a PR for that branch already exists.
+- **bump-omnirouter.yml** / **bump-herdr-service.yml**: Scheduled daily at 15:30 UTC (plus `workflow_dispatch` and pushes touching their own file). Run `brew bump --no-fork --open-pr` for the single formula; their `url`s are versioned release-asset tarballs, so they stay out of the generic autobump list.
 - **test-kilo-desktop.yml**: Runs `brew style`, `brew audit --new`, `brew livecheck`, `brew install --build-from-source` and `brew test` on `ubuntu-24.04` for `Formula/kilo-desktop.rb`. There is no bottle step: the formula only repackages the upstream `.deb`.
 - **bump-kilo-desktop.yml**: Scheduled daily at 16:50 UTC (plus `workflow_dispatch` and pushes touching its own file). Reads `releases/latest` for `Kilo-Org/kilo-desktop` (GitHub excludes prereleases), selects the `kilo-desktop_*_amd64.deb` asset, and runs `brew bump-formula-pr --write-only --url=... --no-audit` on branch `bump-kilo-desktop-<version>` before opening the PR with `gh`. It deliberately omits `--version` so no redundant version stanza is added.
 - **test-freebuff-desktop.yml**: Runs `brew style`, `brew audit --new`, `brew livecheck`, `brew install --build-from-source` and `brew test` on `ubuntu-24.04` for `Formula/freebuff-desktop.rb`. There is no bottle step: the formula only repackages the upstream `.deb`.
