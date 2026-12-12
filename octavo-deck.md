@@ -53,19 +53,20 @@ services` injects that file into every service's environment and it survives
 upgrades. Overrides are namespaced because `formula.env` is global to all
 services. Octavo Deck parses the same file, so each card shows the
 *effective* port, the override that produced it, and a warning when two
-registered apps share a port (today: 8080 `aoe-dashboard`/`omnirouter`,
-8787 `hermes-webui`/`herdr-service` — upstream defaults, both movable).
+registered apps share a port (today: 8787 `hermes-webui`/`herdr-service`;
+`aoe-dashboard`/`omnirouter` upstream-shared 8080 was de-collided to the
+checked-free tap-chosen 7001/7002).
 
 | Service | Default | Override |
 |---|---|---|
 | `octavo-deck` | 64700 | `OCTAVO_DECK_PORT` |
-| `aoe-dashboard` | 8080 | `AOE_SERVE_PORT` |
+| `aoe-dashboard` | 7001 (tap-chosen; upstream 8080) | `AOE_SERVE_PORT` |
 | `ccr-service` | 3458 UI, 3456 gateway | `CCR_WEB_PORT` (UI only) |
 | `hermes-dashboard` | 9119 | `HERMES_DASHBOARD_PORT` |
 | `hermes-webui` | 8787 | `HERMES_WEBUI_PORT` |
 | `hermes-workspace` | 3000 | `HERMES_WORKSPACE_PORT` |
 | `deepseek-harness` | 3080 | `DSH_WEB_PORT` |
-| `omnirouter` | 8080 | `OMNIROUTER_PORT` |
+| `omnirouter` | 7002 (tap-chosen; upstream 8080) | `OMNIROUTER_PORT` |
 | `herdr-service` | 8787 | `HERDR_WEBUI_PORT` |
 
 ## 3. Registry convention
@@ -106,7 +107,9 @@ Deck loader, everything else has a sane fallback — ship them all anyway):
 - `service` — the brew service/formula name the Deck's buttons drive.
 - `health` — path probed for the status dot (`/health` where upstream has
   one, else `/`; any HTTP response counts as responding).
-- `auth` — `"none"`, or `"dsh-token-log"` for token-redirect apps (§5).
+- `auth` — `"none"`, or `"dsh-token-log"` / `"token-log"` for
+  token-redirect apps (§5; the two names are the same mechanism, kept
+  distinct only to show which upstream minted the token).
 - `logs` — brew-prefix-relative log paths for the log viewer and (for
   `dsh-token-log`) token extraction. Must match the formula's `service`
   `log_path`/`error_log_path` under `var/log/`.
@@ -154,17 +157,24 @@ Subprocesses always run with `HOMEBREW_NO_AUTO_UPDATE=1`: with a cold brew
 cache, a bare `brew services list` downloads API data and stalls a request
 for tens of seconds (found in testing).
 
-## 5. The dsh token flow
+## 5. Token-log flow (dsh + aoe)
 
-`dsh web` mints a per-process `?token=` and prints the URL once at startup;
-plain `/` is 401. The `deepseek-harness` service runs it in the foreground
-with `--no-open` (else every restart opens a browser), logging to
-`var/log/deepseek-harness.log`/`.err`. The Deck card for
-`auth: "dsh-token-log"` links to `/go/deepseek-harness`, which scans those
-logs (oldest→newest by mtime, last match wins — restarts re-print) and 302s
-to the token URL. Caveats carry the manual `grep` fallback. The token in the
+`dsh web` and `aoe serve` mint a per-process `?token=` and print the URL
+once at startup; plain `/` is 401 (dsh) or a token login wall (aoe). The
+`deepseek-harness` service runs `dsh web --no-open` in the foreground (else
+every restart opens a browser), and `aoe-dashboard` runs
+`aoe serve --foreground` (its systemd mode; without it the parent exits and
+`keep_alive` restart-loops against its own daemon child), both logging to
+their `var/log/<app>.log`/`.err`. Their Deck cards (`auth:
+"dsh-token-log"` / `"token-log"`) link to `/go/<id>`, which scans those logs
+(oldest→newest by mtime, last match wins — restarts re-print) and 302s to
+the token URL. Caveats carry the manual `grep` fallback. The token in the
 service log is a local secret: the log viewer that exposes it is
 token-gated, and the logs themselves are ordinary loopback service logs.
+Note `aoe serve` 1.28 refuses `--auth=none` without `--behind-proxy`, so
+token auth + this redirect is the supported passwordless-equivalent path;
+aoe also keeps a single daemon per machine, so a standalone/TUI-autostarted
+daemon blocks the service (see the formula caveats).
 
 ## 6. Migration: the `*-desktop` shims
 

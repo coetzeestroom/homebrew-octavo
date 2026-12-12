@@ -76,10 +76,10 @@ class OctavoDeck < Formula
           {
               "id": "aoe-dashboard", "title": "Agent of Empires",
               "description": "Terminal session manager dashboard.",
-              "glyph": "Ao", "port": 8080,
+              "glyph": "Ao", "port": 7001,
               "port_env": "AOE_SERVE_PORT", "path": "/",
               "service": "aoe-dashboard", "health": "/",
-              "auth": "none",
+              "auth": "token-log",
               "logs": ["var/log/aoe-dashboard.log", "var/log/aoe-dashboard.err"],
           },
           {
@@ -133,7 +133,7 @@ class OctavoDeck < Formula
           {
               "id": "omnirouter", "title": "OmniRouter",
               "description": "LLM router gateway and dashboard.",
-              "glyph": "Om", "port": 8080,
+              "glyph": "Om", "port": 7002,
               "port_env": "OMNIROUTER_PORT", "path": "/",
               "service": "omnirouter", "health": "/",
               "auth": "none",
@@ -541,7 +541,8 @@ class OctavoDeck < Formula
           Object.keys(counts).filter((p) => counts[p] > 1).map(Number));
       }
       function openHref(app) {
-        return app.auth === "dsh-token-log" ? "/go/" + app.id : app.url;
+        const tokenAuth = app.auth === "dsh-token-log" || app.auth === "token-log";
+        return tokenAuth ? "/go/" + app.id : app.url;
       }
       function render() {
         const filter = query.value.trim().toLowerCase();
@@ -584,7 +585,7 @@ class OctavoDeck < Formula
             badges.appendChild(el("span", "badge warn",
               "⚠ port shared — override one via formula.env"));
           }
-          if (app.auth === "dsh-token-log") {
+          if (app.auth === "dsh-token-log" || app.auth === "token-log") {
             badges.appendChild(el("span", "badge", "token via Deck"));
           }
           card.appendChild(badges);
@@ -836,16 +837,17 @@ class OctavoDeck < Formula
               if app is None:
                   self.send_text(404, "Unknown app: {}\n".format(app_id))
                   return
-              if app.get("auth") == "dsh-token-log":
+              if app.get("auth") in ("dsh-token-log", "token-log"):
                   token_url = latest_token_url(app)
                   if token_url:
                       self.redirect(token_url)
                       return
                   self.send_text(
                       404,
-                      "No dsh token found in the deepseek-harness service log "
-                      "yet.\nIs the service running? Start it from Octavo Deck "
-                      "and try again — the token is printed once at startup.\n",
+                      "No launch token found in the {} service log yet.\n"
+                      "Is the service running? Start it from Octavo Deck and "
+                      "try again — the token is printed once at startup.\n"
+                      .format(app.get("service") or app_id),
                       "text/plain; charset=utf-8")
                   return
               view = app_view(app, formula_env(), {})

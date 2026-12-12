@@ -12,10 +12,11 @@ class Omnirouter < Formula
 
   depends_on :linux
 
-  # Upstream default port (the binary reads PORT, default 8080). That
-  # collides with aoe-dashboard's default 8080; override one of them via
-  # formula.env (OMNIROUTER_PORT here, AOE_SERVE_PORT there).
-  DEFAULT_PORT = 8_080
+  # Tap-chosen default port 7002 (free in this tap; verified against the
+  # registry table in octavo-deck.md). The binary reads PORT with an
+  # upstream default of 8080, shared with aoe-dashboard, so both moved;
+  # the serve wrapper still honours OMNIROUTER_PORT from formula.env.
+  DEFAULT_PORT = 7_002
 
   def install
     # Install the upstream Go binary.
@@ -27,7 +28,7 @@ class Omnirouter < Formula
     (libexec/"omnirouter-serve").write <<~SH
       #!/usr/bin/env bash
       set -euo pipefail
-      export PORT="${OMNIROUTER_PORT:-8080}"
+      export PORT="${OMNIROUTER_PORT:-7002}"
       exec "#{opt_bin}/omnirouter"
     SH
     chmod 0755, libexec/"omnirouter-serve"
@@ -69,13 +70,13 @@ class Omnirouter < Formula
         brew services stop omnirouter
         brew services restart omnirouter
 
-      OmniRouter listens on http://127.0.0.1:8080 (upstream default) and is
-      registered with Octavo Deck (`brew services start octavo-deck`).
+      OmniRouter listens on http://127.0.0.1:7002 (tap-chosen; upstream
+      defaults to 8080, shared with aoe-dashboard) and is registered with
+      Octavo Deck (`brew services start octavo-deck`).
 
-      Port 8080 is also aoe-dashboard's default: only run one of them on
-      8080. Override with OMNIROUTER_PORT=<port> in
+      Override with OMNIROUTER_PORT=<port> in
       ~/.homebrew/services/formula.env, then restart the service. Octavo
-      Deck shows the effective port and warns about shared ports.
+      Deck shows the effective port.
     EOS
   end
 
@@ -87,7 +88,7 @@ class Omnirouter < Formula
 
     registry = JSON.parse((share/"octavo-deck/omnirouter.json").read)
     assert_equal "omnirouter", registry["id"]
-    assert_equal 8_080, registry["port"]
+    assert_equal 7_002, registry["port"]
     assert_equal "OMNIROUTER_PORT", registry["port_env"]
   end
 end
