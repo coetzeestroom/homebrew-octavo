@@ -53,6 +53,7 @@ These formulae repackage an upstream installer or release archive instead of com
 | Formula | Description | Upstream | Notes | Install |
 |---|---|---|---|---|
 | `kilo-desktop` | Kilo AI coding agent and data science desktop app | [Kilo-Org/kilo-desktop](https://github.com/Kilo-Org/kilo-desktop) | Official amd64 `.deb`, repackaged; Electron with host GTK libraries; tracks stable releases only | `brew install coetzeestroom/octavo/kilo-desktop` |
+| `freebuff-desktop` | Free AI coding agent desktop app | [CodebuffAI/codebuff-community](https://github.com/CodebuffAI/codebuff-community) | Official amd64 `.deb`, repackaged; Electron with host GTK libraries; tracks `freebuff-desktop-v*` prereleases via the freebuff.com download redirect | `brew install coetzeestroom/octavo/freebuff-desktop` |
 
 ## Install and run examples
 
@@ -82,8 +83,9 @@ brew install coetzeestroom/octavo/herdr-desktop             && herdr-desktop
 brew install coetzeestroom/octavo/hermes-workspace-desktop  && hermes-workspace-desktop
 brew install coetzeestroom/octavo/deepseek-harness-desktop  && deepseek-harness-desktop
 
-# Prebuilt desktop app — unpacks the upstream .deb, then launch
+# Prebuilt desktop apps — unpack the upstream .deb, then launch
 brew install coetzeestroom/octavo/kilo-desktop    && kilo-desktop
+brew install coetzeestroom/octavo/freebuff-desktop && freebuff-desktop
 ```
 
 ### Installing and running Kilo Desktop
@@ -102,8 +104,7 @@ brew uninstall kilo-desktop
 
 - The first install downloads roughly 314 MB and uses about 1.5 GB in the keg; there is no bottle, so `brew upgrade` downloads the new `.deb` again.
 - The launcher adds `--no-sandbox` because Homebrew cannot install Electron's SUID sandbox helper with root ownership.
-- If the menu entry remains after uninstalling, remove it with
-  `rm -f ~/.local/share/applications/kilo-desktop.desktop`.
+- The menu entry is installed into `$(brew --prefix)/share/applications`. KDE/GNOME only show it if that directory is in `$XDG_DATA_DIRS` for the graphical session (on KDE/Plasma, export it from `~/.config/plasma-workspace/env/homebrew-xdg.sh` — a graphical session may not source a shell profile; fish users can `set -gx XDG_DATA_DIRS (brew --prefix)/share $XDG_DATA_DIRS` in `config.fish`) and the session is restarted, or if you link it into `"${XDG_DATA_HOME:-$HOME/.local/share}/applications"` by hand — `brew info kilo-desktop` shows both. Remove a hand-made link after uninstalling with `rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/kilo-desktop.desktop"`.
 
 ### Testing a formula locally
 
@@ -129,4 +130,5 @@ brew uninstall coetzeestroom/octavo/<formula>
 Notes:
 - Pake formulae need the host WebKitGTK/GTK and Rust toolchain installed first (see `AGENTS.md` → "deepseek-harness-desktop").
 - `kilo-desktop` needs no build toolchain: it unpacks the upstream `.deb` and installs the Electron app, using the host GTK/NSS/libsecret libraries. Expect a ~314 MB download and a ~1.5 GB keg.
+- `freebuff-desktop` is the same shape: no build toolchain, upstream amd64 `.deb` unpacked into the keg, Electron on the host GTK/NSS/libsecret libraries. Expect a ~171 MB download and a ~586 MB keg.
 - Ports are fixed; avoid running two desktop apps that share a port.

@@ -1004,13 +1004,21 @@ class OctavoDeck < Formula
       The Deck binds 127.0.0.1 only. Start/stop buttons and log viewing are
       protected by a per-restart token served to the page itself.
 
-      Link the desktop menu entry once (desktop environments do not scan
-      the Homebrew prefix by default), and remove it after uninstall:
+      The menu entry is installed at
+      #{opt_prefix}/share/applications/octavo-deck.desktop, but desktop
+      environments only scan $XDG_DATA_DIRS. Add the Homebrew prefix share
+      dir to $XDG_DATA_DIRS for your graphical session once (see the
+      kilo-desktop caveats for the session-start snippet), or link just
+      this app by hand:
 
-        mkdir -p ~/.local/share/applications && ln -sf \\
-          #{opt_prefix}/share/applications/octavo-deck.desktop \\
-          ~/.local/share/applications/octavo-deck.desktop
-        rm -f ~/.local/share/applications/octavo-deck.desktop
+        apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        mkdir -p "$apps_dir"
+        ln -s #{opt_prefix}/share/applications/octavo-deck.desktop "$apps_dir/"
+        kbuildsycoca6 --noincremental  # KDE/Plasma; ignore on other desktops
+
+      Remove a hand-made link after `brew uninstall`:
+
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/octavo-deck.desktop"
     EOS
   end
 
