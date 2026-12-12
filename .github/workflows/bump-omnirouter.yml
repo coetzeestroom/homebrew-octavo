@@ -1,4 +1,4 @@
-name: bump aoe-desktop
+name: bump omnirouter
 
 on:
   workflow_dispatch:
@@ -6,9 +6,9 @@ on:
     branches:
       - main
     paths:
-      - .github/workflows/bump-aoe-desktop.yml
+      - .github/workflows/bump-omnirouter.yml
   schedule:
-    - cron: "40 15 * * *"
+    - cron: "30 15 * * *"
 
 permissions: {}
 
@@ -31,9 +31,9 @@ jobs:
         id: git_setup
         uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
 
-      - name: Bump aoe-desktop
+      - name: Bump omnirouter
         env:
-          FORMULA: aoe-desktop
+          FORMULA: omnirouter
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
           HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}

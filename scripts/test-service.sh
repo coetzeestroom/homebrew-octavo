@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build and test a Pake desktop formula from source, locally.
+# Install a formula from source and run its test block, locally.
 #
-# Usage: ./scripts/build-pake.sh <formula-name>
-#   e.g. ./scripts/build-pake.sh deepseek-harness-desktop
+# Usage: ./scripts/test-service.sh <formula-name>
+#   e.g. ./scripts/test-service.sh octavo-deck
 set -euo pipefail
 
 FORMULA="${1:?usage: $0 <formula-name>}"
@@ -19,3 +19,5 @@ HOMEBREW_NO_AUTO_UPDATE=1 brew install --build-from-source "${TAP}/${FORMULA}"
 
 echo "==> Running formula tests"
 brew test "${TAP}/${FORMULA}"
+
+echo "==> Start it with: brew services start ${FORMULA}"

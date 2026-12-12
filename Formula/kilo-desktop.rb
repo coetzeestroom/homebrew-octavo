@@ -60,12 +60,9 @@ class KiloDesktop < Formula
     EOS
   end
 
-  post_install_steps do
-    mkdir_p ".local/share/applications", base: :home
-    symlink "share/applications/kilo-desktop.desktop",
-            ".local/share/applications/kilo-desktop.desktop",
-            source_base: :prefix, target_base: :home, overwrite: true
-  end
+  # No post_install_steps desktop symlink: Homebrew 7 runs post-install in
+  # an isolated temp HOME, so a `base: :home` step lands in the temp dir and
+  # vanishes. The caveats give the one-time manual link instead.
 
   def caveats
     <<~EOS
@@ -78,9 +75,11 @@ class KiloDesktop < Formula
       the host GTK 3, NSS, libsecret, libnotify and AT-SPI libraries, which a
       normal desktop Linux installation already provides.
 
-      The menu entry is linked into ~/.local/share/applications; remove it by
-      hand after `brew uninstall`:
+      Link the menu entry once, and remove it after `brew uninstall`:
 
+        mkdir -p ~/.local/share/applications && ln -sf \\
+          #{opt_prefix}/share/applications/kilo-desktop.desktop \\
+          ~/.local/share/applications/kilo-desktop.desktop
         rm -f ~/.local/share/applications/kilo-desktop.desktop
     EOS
   end
