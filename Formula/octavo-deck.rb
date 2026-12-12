@@ -1017,8 +1017,8 @@ class OctavoDeck < Formula
       if [[ -f "${ENV_FILE}" ]]; then
         # Mirror brew + the Deck server: ignore group/world-writable env
         # files, and only ever trust a numeric in-range port from the file.
-        PERM="$(stat -c %a "${ENV_FILE}" 2>/dev/null \\
-          || stat -f %Lp "${ENV_FILE}" 2>/dev/null || true)"
+        PERM="$(stat -Lc %a "${ENV_FILE}" 2>/dev/null \\
+          || stat -Lf %Lp "${ENV_FILE}" 2>/dev/null || true)"
         if [[ "${PERM}" =~ ^[0-7]+$ ]] && (( (8#${PERM} & 8#22) == 0 )); then
           OVERRIDE="$(sed -n 's/^OCTAVO_DECK_PORT=//p' "${ENV_FILE}" | tail -n 1)"
           if [[ "${OVERRIDE}" =~ ^[0-9]+$ ]] \\
