@@ -104,8 +104,7 @@ brew uninstall kilo-desktop
 
 - The first install downloads roughly 314 MB and uses about 1.5 GB in the keg; there is no bottle, so `brew upgrade` downloads the new `.deb` again.
 - The launcher adds `--no-sandbox` because Homebrew cannot install Electron's SUID sandbox helper with root ownership.
-- If the menu entry remains after uninstalling, remove it with
-  `rm -f ~/.local/share/applications/kilo-desktop.desktop`.
+- The menu entry is installed into `$(brew --prefix)/share/applications`. KDE/GNOME only show it if that directory is in `$XDG_DATA_DIRS` for the graphical session (on KDE/Plasma, export it from `~/.config/plasma-workspace/env/homebrew-xdg.sh` — a graphical session may not source a shell profile; fish users can `set -gx XDG_DATA_DIRS (brew --prefix)/share $XDG_DATA_DIRS` in `config.fish`) and the session is restarted, or if you link it into `"${XDG_DATA_HOME:-$HOME/.local/share}/applications"` by hand — `brew info kilo-desktop` shows both. Remove a hand-made link after uninstalling with `rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/kilo-desktop.desktop"`.
 
 ### Testing a formula locally
 

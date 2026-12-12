@@ -60,13 +60,6 @@ class KiloDesktop < Formula
     EOS
   end
 
-  post_install_steps do
-    mkdir_p ".local/share/applications", base: :home
-    symlink "share/applications/kilo-desktop.desktop",
-            ".local/share/applications/kilo-desktop.desktop",
-            source_base: :prefix, target_base: :home, overwrite: true
-  end
-
   def caveats
     <<~EOS
       Launch Kilo from the application menu or a terminal:
@@ -78,10 +71,33 @@ class KiloDesktop < Formula
       the host GTK 3, NSS, libsecret, libnotify and AT-SPI libraries, which a
       normal desktop Linux installation already provides.
 
-      The menu entry is linked into ~/.local/share/applications; remove it by
-      hand after `brew uninstall`:
+      The menu entry is installed at
+      #{opt_prefix}/share/applications/kilo-desktop.desktop (linked into
+      #{HOMEBREW_PREFIX}/share/applications), but Homebrew's sandboxed
+      post-install cannot link it into your user applications directory,
+      and desktop environments only scan $XDG_DATA_DIRS. Add the Homebrew
+      prefix to $XDG_DATA_DIRS for your graphical session once (covers
+      every Homebrew desktop app), then restart your session. On
+      KDE/Plasma, put this in ~/.config/plasma-workspace/env/homebrew-xdg.sh
+      (a graphical session may not source a shell profile):
 
-        rm -f ~/.local/share/applications/kilo-desktop.desktop
+        export XDG_DATA_DIRS="#{HOMEBREW_PREFIX}/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+      Fish users, in ~/.config/fish/config.fish instead:
+
+        set -q XDG_DATA_DIRS; or set XDG_DATA_DIRS /usr/local/share /usr/share
+        set -gx XDG_DATA_DIRS "#{HOMEBREW_PREFIX}/share" $XDG_DATA_DIRS
+
+      Or link just this app by hand, then refresh KDE's menu cache:
+
+        apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        mkdir -p "$apps_dir"
+        ln -s #{opt_prefix}/share/applications/kilo-desktop.desktop "$apps_dir/"
+        kbuildsycoca6 --noincremental  # KDE/Plasma; ignore on other desktops
+
+      Remove a hand-made link after `brew uninstall`:
+
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/kilo-desktop.desktop"
     EOS
   end
 
