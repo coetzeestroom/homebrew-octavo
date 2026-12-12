@@ -27,24 +27,23 @@ Every formula in `Formula/` is listed below with an example install command. Run
 | `oh-my-bash` | Bash framework: themes, plugins, aliases, completions | [ohmybash/oh-my-bash](https://github.com/ohmybash/oh-my-bash) | Untagged — pinned commit, date version, `livecheck` skipped | `brew install coetzeestroom/octavo/oh-my-bash` |
 | `oh-my-zsh` | Zsh framework: themes, plugins, completions | [ohmyzsh/ohmyzsh](https://github.com/ohmyzsh/ohmyzsh) | Untagged — pinned commit, date version, `livecheck` skipped | `brew install coetzeestroom/octavo/oh-my-zsh` |
 | `oh-my-fish` | Fish framework: packages, themes, `omf` CLI | [oh-my-fish/oh-my-fish](https://github.com/oh-my-fish/oh-my-fish) | Tagged — tracks upstream releases (v8) | `brew install coetzeestroom/octavo/oh-my-fish` |
+| `octavo-deck` | Landing page (`brew services`): every webapp below as a card, with live status, start/stop and log viewing | this tap | Manual — version bumped in the formula | `brew install coetzeestroom/octavo/octavo-deck` |
 | `hermes-dashboard` | `brew services` wrapper for the Hermes Agent web dashboard | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/hermes-dashboard` |
-| `ccr-service` | `brew services` wrapper for claude-code-router (`ccr`) — installs CCR and runs its gateway + web UI as a background service | [musistudio/claude-code-router](https://github.com/musistudio/claude-code-router) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/ccr-service` |
+| `ccr-service` | `brew services` wrapper for claude-code-router (`ccr`) — gateway + web UI as a background service | [musistudio/claude-code-router](https://github.com/musistudio/claude-code-router) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/ccr-service` |
 | `aoe-dashboard` | `brew services` wrapper for the Agent of Empires web dashboard | [agent-of-empires/agent-of-empires](https://github.com/agent-of-empires/agent-of-empires) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/aoe-dashboard` |
+| `herdr-service` | `brew services` wrapper for Herdr WebUI (binary from `alecuba16/tap/herdr-webui`) | [alecuba16/herdr-webui](https://github.com/alecuba16/herdr-webui) | Release assets — dedicated bump workflow | `brew install coetzeestroom/octavo/herdr-service` |
+| `hermes-webui` | Hermes WebUI server (Python) as a background service | [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/hermes-webui` |
+| `hermes-workspace` | Hermes Workspace SSR server as a background service | [outsourc-e/hermes-workspace](https://github.com/outsourc-e/hermes-workspace) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/hermes-workspace` |
+| `deepseek-harness` | DeepSeek Harness `dsh web` UI as a background service | [@deepseek-ai/dsh](https://www.npmjs.com/package/@deepseek-ai/dsh) | npm `latest` tag — dedicated bump workflow | `brew install coetzeestroom/octavo/deepseek-harness` |
+| `omnirouter` | OmniRouter gateway binary as a background service | [Godde3s/omnirouter](https://github.com/Godde3s/omnirouter) | Release assets — dedicated bump workflow | `brew install coetzeestroom/octavo/omnirouter` |
 
-After installing a shell framework, follow its caveats (`brew info coetzeestroom/octavo/<formula>`) to wire it into your shell config. Service wrappers (`hermes-dashboard`, `ccr-service`, `aoe-dashboard`) are started with `brew services start <formula>`.
+After installing a shell framework, follow its caveats (`brew info coetzeestroom/octavo/<formula>`) to wire it into your shell config. Webapps are started with `brew services start <formula>`; each runs on its upstream default port (overridable via `~/.homebrew/services/<formula>.env` — see the caveats) and registers itself on Octavo Deck.
 
-### Desktop apps (Pake/WebKitGTK windows)
+### Octavo Deck (landing page)
 
-These formulae compile a standalone Pake (Tauri/WebKitGTK) window around a local web UI. They require the host's WebKitGTK/GTK dev packages and a Rust toolchain (see `AGENTS.md`).
+There are no more Pake desktop windows in this tap. Install and start `octavo-deck`, then open http://127.0.0.1:64700 (or run `octavo-deck`, or pick it in your app menu): every installed webapp appears as a card showing its effective port, whether it responds, its brew-service state, plus Start/Stop/Restart buttons and a log viewer. DeepSeek Harness cards go through the Deck's token redirect, because `dsh web` requires a per-launch `?token=` URL (plain `/` returns 401). Design and registry convention: [`octavo-deck.md`](octavo-deck.md).
 
-| Formula | Web UI | Port | Backend | Install |
-|---|---|---|---|---|
-| `ccr-desktop` | Claude Code Router | 64720 | `ccr serve --no-open` (via `claude-code-router`) | `brew install coetzeestroom/octavo/ccr-desktop` |
-| `omnirouter-desktop` | OmniRouter | 64730 | `omnirouter` binary | `brew install coetzeestroom/octavo/omnirouter-desktop` |
-| `hermes-webui-desktop` | Hermes WebUI | 64740 | `server.py` from [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui) (Python venv) | `brew install coetzeestroom/octavo/hermes-webui-desktop` |
-| `herdr-desktop` | Herdr WebUI | 64750 | `herdr-webui --https off --backend-mode builtin` | `brew install coetzeestroom/octavo/herdr-desktop` |
-| `hermes-workspace-desktop` | Hermes Workspace | 64770 | `server-entry.js` from [outsourc-e/hermes-workspace](https://github.com/outsourc-e/hermes-workspace) (bundled SSR server) | `brew install coetzeestroom/octavo/hermes-workspace-desktop` |
-| `deepseek-harness-desktop` | DeepSeek Harness | 64710/64711 | `dsh web` (npm) | `brew install coetzeestroom/octavo/deepseek-harness-desktop` |
+The old `*-desktop` names (`aoe-desktop`, `ccr-desktop`, `deepseek-harness-desktop`, `herdr-desktop`, `hermes-webui-desktop`, `hermes-workspace-desktop`, `omnirouter-desktop`) are deprecated shims: upgrading one installs its service replacement, after which you can `brew uninstall` the shim. The replacements are `aoe-dashboard`, `ccr-service`, `deepseek-harness`, `herdr-service`, `hermes-webui`, `hermes-workspace` and `omnirouter` respectively.
 
 ### Desktop apps (prebuilt packages)
 
@@ -67,21 +66,27 @@ brew install coetzeestroom/octavo/oh-my-bash      # add OSH + source to ~/.bashr
 brew install coetzeestroom/octavo/oh-my-zsh       # add ZSH + source to ~/.zshrc
 brew install coetzeestroom/octavo/oh-my-fish      # add OMF_PATH + source to config.fish
 
-# Service wrappers — start/stop with brew services
+# Webapp services — start/stop with brew services (upstream default ports)
+brew install coetzeestroom/octavo/octavo-deck
+brew services start octavo-deck                   # http://127.0.0.1:64700 (landing page)
 brew install coetzeestroom/octavo/hermes-dashboard
 brew services start hermes-dashboard              # http://127.0.0.1:9119
 brew install coetzeestroom/octavo/ccr-service
 brew services start ccr-service                   # UI :3458, gateway :3456
 brew install coetzeestroom/octavo/aoe-dashboard
-brew services start aoe-dashboard                 # http://127.0.0.1:8080
-
-# Desktop apps (Pake) — build from source, then launch the window
-brew install coetzeestroom/octavo/ccr-desktop               && ccr-desktop
-brew install coetzeestroom/octavo/omnirouter-desktop        && omnirouter-desktop
-brew install coetzeestroom/octavo/hermes-webui-desktop      && hermes-webui-desktop
-brew install coetzeestroom/octavo/herdr-desktop             && herdr-desktop
-brew install coetzeestroom/octavo/hermes-workspace-desktop  && hermes-workspace-desktop
-brew install coetzeestroom/octavo/deepseek-harness-desktop  && deepseek-harness-desktop
+brew services start aoe-dashboard                 # http://127.0.0.1:7001
+brew install coetzeestroom/octavo/hermes-webui
+brew services start hermes-webui                  # http://127.0.0.1:8787
+brew install coetzeestroom/octavo/hermes-workspace
+brew services start hermes-workspace              # http://127.0.0.1:3000
+brew install coetzeestroom/octavo/deepseek-harness
+brew services start deepseek-harness              # http://127.0.0.1:3080 (open via Octavo Deck: token redirect)
+brew install coetzeestroom/octavo/omnirouter
+brew services start omnirouter                    # http://127.0.0.1:7002
+brew tap alecuba16/tap                            # upstream herdr-webui formula (dependency of herdr-service)
+brew trust alecuba16/tap                          # brew 6+ refuses untrusted taps
+brew install coetzeestroom/octavo/herdr-service
+brew services start herdr-service                 # http://127.0.0.1:8787 (override HERDR_WEBUI_PORT if hermes-webui is running)
 
 # Prebuilt desktop apps — unpack the upstream .deb, then launch
 brew install coetzeestroom/octavo/kilo-desktop    && kilo-desktop
@@ -128,7 +133,6 @@ brew uninstall coetzeestroom/octavo/<formula>
 ```
 
 Notes:
-- Pake formulae need the host WebKitGTK/GTK and Rust toolchain installed first (see `AGENTS.md` → "deepseek-harness-desktop").
+- Webapp services need no host WebKitGTK/GTK or Rust toolchain anymore. To change a port, add its override variable (shown in `brew info` caveats and on its Octavo Deck card) to `~/.homebrew/services/<formula>.env`, then `brew services restart <formula>`. Watch the one remaining shared default: `hermes-webui`/`herdr-service` on 8787 — Octavo Deck flags shared ports. (`aoe-dashboard`/`omnirouter` both default upstream to 8080, so the tap assigns them 7001/7002.)
 - `kilo-desktop` needs no build toolchain: it unpacks the upstream `.deb` and installs the Electron app, using the host GTK/NSS/libsecret libraries. Expect a ~314 MB download and a ~1.5 GB keg.
 - `freebuff-desktop` is the same shape: no build toolchain, upstream amd64 `.deb` unpacked into the keg, Electron on the host GTK/NSS/libsecret libraries. Expect a ~171 MB download and a ~586 MB keg.
-- Ports are fixed; avoid running two desktop apps that share a port.

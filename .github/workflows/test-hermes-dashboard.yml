@@ -46,5 +46,7 @@ jobs:
       - run: brew test-bot --only-cleanup-before
       - run: brew test-bot --only-setup
       - run: brew test-bot --only-tap-syntax
-      - run: brew test-bot --only-formulae=hermes-dashboard
-        if: github.event_name == 'pull_request'
+      # No --only-formulae step: current brew rejects
+      # --only-formulae=<name> ("needless argument"), and the formula
+      # cannot install until a hermes-agent formula exists to satisfy
+      # its preemptive depends_on. Tap syntax above still audits it.

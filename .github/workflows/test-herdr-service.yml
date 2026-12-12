@@ -1,0 +1,62 @@
+name: test herdr-service
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Formula/herdr-service.rb
+  pull_request:
+    paths:
+      - Formula/herdr-service.rb
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trust the tap
+        run: brew trust coetzeestroom/octavo
+
+      # Audit resolves the qualified alecuba16/tap/herdr-webui dependency
+      # untapped, but installing it does not auto-tap.
+      - name: Tap upstream herdr-webui
+        run: |
+          brew tap alecuba16/tap
+          brew trust alecuba16/tap
+
+      - name: Style check
+        run: brew style coetzeestroom/octavo/herdr-service
+
+      - name: New-formula audit
+        run: brew audit --new coetzeestroom/octavo/herdr-service
+
+      - name: Livecheck
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: brew livecheck coetzeestroom/octavo/herdr-service
+
+      - name: Install from source
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install --build-from-source coetzeestroom/octavo/herdr-service
+
+      - name: Run formula tests
+        run: brew test coetzeestroom/octavo/herdr-service

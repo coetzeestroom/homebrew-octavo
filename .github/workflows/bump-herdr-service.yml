@@ -1,4 +1,4 @@
-name: bump hermes-webui-desktop
+name: bump herdr-service
 
 on:
   workflow_dispatch:
@@ -6,9 +6,9 @@ on:
     branches:
       - main
     paths:
-      - .github/workflows/bump-hermes-webui-desktop.yml
+      - .github/workflows/bump-herdr-service.yml
   schedule:
-    - cron: "50 15 * * *"
+    - cron: "30 15 * * *"
 
 permissions: {}
 
@@ -31,9 +31,16 @@ jobs:
         id: git_setup
         uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
 
-      - name: Bump hermes-webui-desktop
+      # The formula depends on the qualified alecuba16/tap/herdr-webui;
+      # bump/audit resolution needs that tap present.
+      - name: Tap upstream herdr-webui
+        run: |
+          brew tap alecuba16/tap
+          brew trust alecuba16/tap
+
+      - name: Bump herdr-service
         env:
-          FORMULA: hermes-webui-desktop
+          FORMULA: herdr-service
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
           HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}

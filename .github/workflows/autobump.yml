@@ -76,6 +76,8 @@ jobs:
             "$TAP_NAME/aoe-dashboard" \
             "$TAP_NAME/ccr-service" \
             "$TAP_NAME/hermes-dashboard" \
+            "$TAP_NAME/hermes-webui" \
+            "$TAP_NAME/hermes-workspace" \
             "$TAP_NAME/oh-my-fish"
 
   # Untagged projects need both a commit SHA for the URL and a timestamp for

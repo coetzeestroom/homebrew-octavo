@@ -8,6 +8,11 @@ class CcrService < Formula
 
   depends_on "claude-code-router"
 
+  # Upstream default management-UI port (`ccr serve` falls back to
+  # $CCR_WEB_PORT, then 3458; the model gateway stays on 3456). No --port
+  # flag in the service block on purpose, so the env override wins.
+  DEFAULT_PORT = 3_458
+
   def install
     # Wrapper formula — the service definition is what matters.
     # Brew's empty-installation check ignores INSTALL_RECEIPT.json, so
@@ -16,6 +21,26 @@ class CcrService < Formula
       ccr-service is a service wrapper for claude-code-router.
       Run `brew services start ccr-service` to start the router.
     EOS
+
+    # Register this app with Octavo Deck (see octavo-deck.md in the tap).
+    # The card links to the management UI; the gateway port is in the text.
+    (share/"octavo-deck").mkpath
+    (share/"octavo-deck/ccr-service.json").write <<~JSON
+      {
+        "id": "ccr-service",
+        "title": "Claude Code Router",
+        "description": "Model gateway (:3456) and management UI (:3458).",
+        "glyph": "Cc",
+        "port": #{DEFAULT_PORT},
+        "port_env": "CCR_WEB_PORT",
+        "path": "/",
+        "service": "ccr-service",
+        "health": "/",
+        "auth": "token-log",
+        "token_param": "ccr_web_token",
+        "logs": ["var/log/ccr.log", "var/log/ccr.err"]
+      }
+    JSON
   end
 
   service do
@@ -38,7 +63,15 @@ class CcrService < Formula
         brew services restart ccr-service
 
       The web management UI will be available at http://127.0.0.1:3458
-      and the model gateway at http://127.0.0.1:3456.
+      and the model gateway at http://127.0.0.1:3456. The UI is registered
+      with Octavo Deck (`brew services start octavo-deck`): open it via its
+      Deck card, which redirects with the fresh `ccr_web_token` parameter
+      ccr prints at startup — a plain tab gets a page whose management
+      RPC calls return 401.
+
+      UI port override: add CCR_WEB_PORT=<port> to
+      ~/.homebrew/services/ccr-service.env, then `brew services restart
+      ccr-service`. The gateway port is configured in the CCR web UI.
 
       Configuration lives in ~/.claude-code-router/. Open the web UI to add
       providers, then apply an Agent Config profile to connect Claude Code
@@ -49,7 +82,14 @@ class CcrService < Formula
   end
 
   test do
+    require "json"
+
     assert_path_exists libexec/"SERVICE_WRAPPER"
     assert_path_exists "#{HOMEBREW_PREFIX}/opt/claude-code-router/bin/ccr"
+
+    registry = JSON.parse((share/"octavo-deck/ccr-service.json").read)
+    assert_equal "ccr-service", registry["id"]
+    assert_equal 3_458, registry["port"]
+    assert_equal "CCR_WEB_PORT", registry["port_env"]
   end
 end
