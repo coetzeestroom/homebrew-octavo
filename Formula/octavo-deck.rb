@@ -191,6 +191,12 @@ class OctavoDeck < Formula
           cfg_home = os.environ.get("HOMEBREW_USER_CONFIG_HOME")
           base = Path(cfg_home) if cfg_home else Path.home() / ".homebrew"
           env_file = base / "services" / "{}.env".format(service)
+          try:
+              # Mirror brew: skip group/world-writable env files entirely.
+              if env_file.stat().st_mode & 0o022:
+                  return {}
+          except OSError:
+              return {}
           values = {}
           try:
               lines = env_file.read_text(encoding="utf-8").splitlines()
@@ -276,7 +282,7 @@ class OctavoDeck < Formula
           view["overridden"] = overridden
           path = app.get("path") or "/"
           view["url"] = "http://127.0.0.1:{}{}".format(port, path)
-          view["service_status"] = statuses.get(app.get("service"), "unknown")
+          view["service_status"] = statuses.get(app.get("service") or app["id"], "unknown")
           return view
 
 
@@ -374,7 +380,7 @@ class OctavoDeck < Formula
           statuses = service_statuses()
           apps = load_registry()
           result = [
-              app_view(app, formula_env_for(app.get("service")), statuses)
+              app_view(app, formula_env_for(app.get("service") or app["id"]), statuses)
               for app in apps.values()
           ]
           result.sort(key=lambda v: v.get("title", v["id"]).lower())
@@ -900,7 +906,7 @@ class OctavoDeck < Formula
                       .format(app.get("service") or app_id),
                       "text/plain; charset=utf-8")
                   return
-              view = app_view(app, formula_env_for(app.get("service")), {})
+              view = app_view(app, formula_env_for(app.get("service") or app["id"]), {})
               self.redirect(view["url"])
 
           def handle_logs(self, app_id, query_string):
