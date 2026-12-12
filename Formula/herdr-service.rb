@@ -13,7 +13,7 @@ class HerdrService < Formula
     strategy :github_latest
   end
 
-  depends_on "herdr-webui"
+  depends_on "alecuba16/tap/herdr-webui"
 
   # Upstream default bind is 127.0.0.1:8787 (no --bind flag). That collides
   # with hermes-webui's default 8787; override one of them via formula.env
@@ -74,7 +74,8 @@ class HerdrService < Formula
       is registered with Octavo Deck (`brew services start octavo-deck`).
 
       This wrapper depends on the upstream formula in alecuba16/tap/herdr-webui
-      (tap it first if needed: `brew tap alecuba16/tap`). That formula ships
+      (tap and trust it first if needed: `brew tap alecuba16/tap &&
+      brew trust alecuba16/tap`). That formula ships
       its own brew service for the same binary and port — start only one of
       herdr-service (this tap, Deck-registered) or herdr-webui (upstream).
 

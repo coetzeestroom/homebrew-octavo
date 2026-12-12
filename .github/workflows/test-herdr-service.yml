@@ -37,6 +37,13 @@ jobs:
       - name: Trust the tap
         run: brew trust coetzeestroom/octavo
 
+      # Audit resolves the qualified alecuba16/tap/herdr-webui dependency
+      # untapped, but installing it does not auto-tap.
+      - name: Tap upstream herdr-webui
+        run: |
+          brew tap alecuba16/tap
+          brew trust alecuba16/tap
+
       - name: Style check
         run: brew style coetzeestroom/octavo/herdr-service
 

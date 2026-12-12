@@ -31,6 +31,13 @@ jobs:
         id: git_setup
         uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
 
+      # The formula depends on the qualified alecuba16/tap/herdr-webui;
+      # bump/audit resolution needs that tap present.
+      - name: Tap upstream herdr-webui
+        run: |
+          brew tap alecuba16/tap
+          brew trust alecuba16/tap
+
       - name: Bump herdr-service
         env:
           FORMULA: herdr-service
