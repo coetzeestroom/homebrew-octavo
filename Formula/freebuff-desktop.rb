@@ -1,12 +1,12 @@
 class FreebuffDesktop < Formula
   desc "Free AI coding agent desktop app"
   homepage "https://freebuff.com"
-  url "https://github.com/CodebuffAI/codebuff-community/releases/download/freebuff-desktop-v0.0.211/Freebuff-0.0.211-linux-amd64.deb"
+  url "https://github.com/CodebuffAI/codebuff-community/releases/download/freebuff-desktop-v0.0.212/Freebuff-0.0.212-linux-amd64.deb"
   # Homebrew mis-detects this filename's version as `64` (from `amd64`), so
   # the version is stated explicitly, unlike kilo-desktop's
   # `kilo-desktop_1.0.1_amd64.deb` asset name, which parses correctly.
-  version "0.0.211"
-  sha256 "3567965d91bcf2a0160cfac603a0c07197316200b11d89f4f569dcaeb8d26f59"
+  version "0.0.212"
+  sha256 "5fb9917956cf5d3aae9066c914435695b4c282c844b75743e7032b06a822ce57"
   # The upstream .deb declares `License: unknown`; the desktop binary is
   # proprietary, so there is no SPDX identifier to represent it.
   license :cannot_represent
