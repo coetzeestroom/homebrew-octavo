@@ -1,9 +1,9 @@
 class OhMyZsh < Formula
   desc "Community-driven framework for managing your zsh configuration"
   homepage "https://github.com/ohmyzsh/ohmyzsh"
-  url "https://github.com/ohmyzsh/ohmyzsh/archive/0893db3e715cd36b26095739aa6ea546d6cf77fc.tar.gz"
-  version "2026.12.21.142417"
-  sha256 "d51d2b64cb9447b6040a182cd8ab341a594edb4fa69fa35dcde00c9847001ad0"
+  url "https://github.com/ohmyzsh/ohmyzsh/archive/85eb471f60886ff4344dc7ede65b247640ccb287.tar.gz"
+  version "2026.12.22.121335"
+  sha256 "ce7c42a5ae3fdc5fc5942e2eb5cd6934c8263932bd0ce7ea56058285c5faa721"
   license "MIT"
   head "https://github.com/ohmyzsh/ohmyzsh.git", branch: "master"
 
