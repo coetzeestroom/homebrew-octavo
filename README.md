@@ -47,12 +47,13 @@ The old `*-desktop` names (`aoe-desktop`, `ccr-desktop`, `deepseek-harness-deskt
 
 ### Desktop apps (prebuilt packages)
 
-These formulae repackage an upstream installer or release archive instead of compiling a window.
+These formulae repackage an upstream installer or release archive instead of compiling a window. See [deb-repacks.md](deb-repacks.md) for the step-by-step pattern used to install a `.deb` with Homebrew.
 
 | Formula | Description | Upstream | Notes | Install |
 |---|---|---|---|---|
 | `kilo-desktop` | Kilo AI coding agent and data science desktop app | [Kilo-Org/kilo-desktop](https://github.com/Kilo-Org/kilo-desktop) | Official amd64 `.deb`, repackaged; Electron with host GTK libraries; tracks stable releases only | `brew install coetzeestroom/octavo/kilo-desktop` |
 | `freebuff-desktop` | Free AI coding agent desktop app | [CodebuffAI/codebuff-community](https://github.com/CodebuffAI/codebuff-community) | Official amd64 `.deb`, repackaged; Electron with host GTK libraries; tracks `freebuff-desktop-v*` prereleases via the freebuff.com download redirect | `brew install coetzeestroom/octavo/freebuff-desktop` |
+| `orca-ide-desktop` | Orca IDE for parallel agentic development | [stablyai/orca](https://github.com/stablyai/orca) | Official amd64 `.deb`, repackaged; Electron with host GTK libraries; tracks stable releases; installed alongside `orca-server` (separate `orca-ide-desktop` launcher) | `brew install coetzeestroom/octavo/orca-ide-desktop` |
 
 ## Install and run examples
 
@@ -92,11 +93,12 @@ brew services start herdr-service                 # http://127.0.0.1:8787 (overr
 # Prebuilt desktop apps — unpack the upstream .deb, then launch
 brew install coetzeestroom/octavo/kilo-desktop    && kilo-desktop
 brew install coetzeestroom/octavo/freebuff-desktop && freebuff-desktop
+brew install coetzeestroom/octavo/orca-ide-desktop && orca-ide-desktop
 ```
 
 ### Running Orca Server
 
-`orca-server` installs Orca's server-only Linux bundle, including its own Node runtime; it does not install the desktop app or browser client. It needs glibc 2.28 or newer. Install and authenticate any agent CLIs on the server itself. Use a paired Orca client to work with it; the pairing link grants access and should be kept private.
+`orca-server` installs Orca's server-only Linux bundle, including its own Node runtime; it does not install the desktop app or browser client (install `orca-ide-desktop` for the GUI). Its `bin/orca-ide` CLI does not collide with the desktop formula's `orca-ide-desktop` launcher. It needs glibc 2.28 or newer. Install and authenticate any agent CLIs on the server itself. Use a paired Orca client to work with it; the pairing link grants access and should be kept private.
 
 The service binds only to loopback and uses port 6768. Set `ORCA_SERVER_PORT=<port>` in `~/.homebrew/services/orca-server.env` and restart the service to change it. For a client on another machine, use an SSH tunnel or a private authenticated connection; pass the address the client can reach to `orca-ide pair --address`. See [Orca's remote server documentation](https://orca.dev/docs/remote-servers).
 
@@ -145,3 +147,4 @@ Notes:
 - Webapp services need no host WebKitGTK/GTK or Rust toolchain anymore. To change a port, add its override variable (shown in `brew info` caveats and on its Octavo Deck card) to `~/.homebrew/services/<formula>.env`, then `brew services restart <formula>`. Watch the one remaining shared default: `hermes-webui`/`herdr-service` on 8787 — Octavo Deck flags shared ports. (`aoe-dashboard`/`omnirouter` both default upstream to 8080, so the tap assigns them 7001/7002.)
 - `kilo-desktop` needs no build toolchain: it unpacks the upstream `.deb` and installs the Electron app, using the host GTK/NSS/libsecret libraries. Expect a ~314 MB download and a ~1.5 GB keg.
 - `freebuff-desktop` is the same shape: no build toolchain, upstream amd64 `.deb` unpacked into the keg, Electron on the host GTK/NSS/libsecret libraries. Expect a ~171 MB download and a ~586 MB keg.
+- `orca-ide-desktop` is also an upstream amd64 `.deb` repack (Orca's Electron IDE, ~257 MB download, ~833 MB keg) with `--no-sandbox`, a 512x512 icon and an `orca-ide-desktop.desktop` entry. It can be installed beside `orca-server`; the two formulae use different launcher names.

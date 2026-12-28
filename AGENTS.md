@@ -8,7 +8,7 @@ This Homebrew tap distributes shell frameworks, local webapps managed by brew se
 - Deck: Formula/octavo-deck.rb (server is embedded in the formula).
 - Type-2 service wrappers: hermes-dashboard (preemptive hermes-agent dependency), ccr-service (core claude-code-router), aoe-dashboard (core aoe), herdr-service (alecuba16/tap/herdr-webui).
 - Type-3 services that package payloads: hermes-webui, hermes-workspace, deepseek-harness, omnirouter (Linux only), orca-server (Linux x86-64/arm64).
-- Linux amd64 repacks: kilo-desktop and freebuff-desktop.
+- Linux amd64 repacks: kilo-desktop, freebuff-desktop and orca-ide-desktop.
 - Deprecated service shims: aoe-desktop, ccr-desktop, deepseek-harness-desktop, herdr-desktop, hermes-webui-desktop, hermes-workspace-desktop, omnirouter-desktop.
 
 ## Essential commands
@@ -32,6 +32,7 @@ Versioning:
 - deepseek-harness exactly tracks npm latest for @deepseek-ai/dsh. Use https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-{version}.tgz, JSON livecheck at registry.npmjs.org/@deepseek-ai/dsh/latest, and its dedicated bump workflow.
 - omnirouter and herdr-service use versioned release-asset tarballs, so retain dedicated bump workflows.
 - orca-server's URL is the upstream server checksum manifest; the server resource selects Linux x86-64/arm64 archives. bump-orca-server.yml verifies the manifest and both downloads before atomically updating all URLs/checksums.
+- orca-ide-desktop follows stable stablyai/orca tags via the amd64 .deb release asset (`orca-ide_{version}_amd64.deb`); Homebrew parses the version from that URL, so do not add a version stanza. Its launcher is `orca-ide-desktop` to avoid colliding with `bin/orca-ide` from orca-server.
 - octavo-deck is in this tap: its URL is a pinned tap commit for fetch formality, livecheck is skipped, and version is manual.
 - kilo-desktop tracks stable releases only. Its kilo-desktop_{version}_amd64.deb URL parses the version; do not add a version stanza. Use page_match on releases/latest because authenticated GitHub API access is blocked for Kilo-Org.
 - freebuff-desktop tracks freebuff-desktop-v* prereleases, the upstream distribution channel. Use the freebuff.com download redirect for header_match livecheck and its bump workflow. Match the asset filename because Homebrew merges redirect headers; capture the first Location before it is signed. Keep an explicit version: Homebrew parses amd64 as version 64 from the asset name.
@@ -85,7 +86,9 @@ dsh web creates a random per-process launch token, logs http://127.0.0.1:{port}/
 
 ## Desktop .deb repacks
 
-Both desktop formulae repackage upstream amd64 .deb files without building an app. Use ar and xz to unpack, install payload into libexec, and launch with --no-sandbox: Homebrew cannot set chrome-sandbox setuid root. Runtime GUI libraries are host prerequisites, not Homebrew dependencies. --version launches the app, so tests check installed files only. No bottles; test workflows install and test from source.
+See deb-repacks.md for the full how-to on installing a .deb via a Homebrew formula.
+
+All three desktop formulae repackage upstream amd64 .deb files without building an app. Use ar and xz to unpack, install payload into libexec, and launch with --no-sandbox: Homebrew cannot set chrome-sandbox setuid root. Runtime GUI libraries are host prerequisites, not Homebrew dependencies. --version launches the app, so tests check installed files only. No bottles; test workflows install and test from source.
 
 Kilo-specific details:
 
@@ -100,6 +103,12 @@ Freebuff-specific details:
 - Track freebuff-desktop-v* prereleases in CodebuffAI/codebuff-community; this is the upstream stable channel. GitHub latest/release-list strategies hide them. https://freebuff.com/api/desktop/download/linux redirects to the current asset; livecheck uses header_match to match the asset filename because Homebrew merges redirect headers and overwrites the first Location with the signed URL. The bump workflow captures the first Location before signing.
 - Keep explicit version and pass --version when bumping: Homebrew reads amd64 as version 64 from Freebuff-{version}-linux-amd64.deb. License is :cannot_represent (the desktop binary is proprietary; upstream repo MIT does not cover it).
 - Host prerequisites from the deb include GTK 3, libnotify, NSS, XSS, XTST, xdg-utils, AT-SPI, libuuid and libsecret; do not add these as Homebrew dependencies. ~171 MB download, ~586 MB installed. Do not use formula post_install_steps to link desktop entries into a real user's home: Homebrew 7 runs them with a temporary HOME and sandbox. Install into share/applications and document XDG_DATA_DIRS or manual linking in caveats. KDE may need kbuildsycoca6 refresh; freebuff caveats also show update-desktop-database for URI handler recognition.
+
+Orca IDE-specific details:
+
+- Payload is opt/Orca/*; Electron binary is orca-ide (chrome-sandbox mode 0755, postinst chmods it 4755). Install the 512x512 orca-ide.png icon and a desktop entry preserving Name=Orca, StartupWMClass=orca-ide and MimeType=x-scheme-handler/orca;. Do not link the bundled `resources/bin/orca-ide` CLI: that name belongs to orca-server.
+- License is MIT (upstream stablyai/orca repo, despite `License: unknown` in the .deb control). Host prerequisites from the deb's Depends include GTK 3, NSS, libnotify, AT-SPI, libsecret, xdg-utils, xdotool, xclip and xvfb. ~257 MB download, ~833 MB installed.
+- `:github_latest` livecheck on stablyai/orca/releases/latest works (unlike Kilo-Org). bump-orca-ide-desktop.yml reads the release API, bumps with `--url` and no `--version`, and checks the recomputed sha256 against the release asset digest.
 
 ## hermes-webui
 
@@ -134,7 +143,7 @@ Run server.mjs, not dist/server/server.js (exits immediately) or the stale packa
 
 - test-bot workflows cover shell formulae and type-2 wrappers on macos-26 and ubuntu-latest. Type-3/webapp workflows (octavo-deck, hermes-webui, hermes-workspace, deepseek-harness, omnirouter, herdr-service) and desktop workflows run style, audit, livecheck, source install and brew test on ubuntu-24.04; desktop workflows omit bottle steps. Deprecated shims have no dedicated workflow.
 - autobump.yml runs daily at 14:10 UTC and on merges to main for tagged formulae. It excludes manual octavo-deck, versioned asset tarballs, npm and desktop repacks.
-- Dedicated bump workflows: deepseek-harness (npm latest, 15:10 UTC), omnirouter/herdr-service (15:30), kilo-desktop (stable GitHub latest, 16:50; no --version), freebuff-desktop (redirect's first Location, 17:30; pass --version), orca-server (release API plus checksum manifest, 18:10; verify both Linux archives). Preserve each formula's source and version parsing rules above.
+- Dedicated bump workflows: deepseek-harness (npm latest, 15:10 UTC), omnirouter/herdr-service (15:30), kilo-desktop (stable GitHub latest, 16:50; no --version), freebuff-desktop (redirect's first Location, 17:30; pass --version), orca-server (release API plus checksum manifest, 18:10; verify both Linux archives), orca-ide-desktop (stable GitHub latest, 18:30; no --version; verify asset digest). Preserve each formula's source and version parsing rules above.
 - Dependabot updates Actions weekly. auto-merge-dependabot runs daily at 17:20 UTC; it allows an empty check set, requires successful checks when present, retries GitHub's initial UNKNOWN mergeability and skips non-MERGEABLE PRs.
 - There is no tests.yml or publish.yml.
 

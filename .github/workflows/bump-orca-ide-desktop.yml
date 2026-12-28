@@ -1,0 +1,136 @@
+name: bump orca-ide-desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/bump-orca-ide-desktop.yml
+  schedule:
+    # Every day at 18:30 UTC, after the orca-server bump.
+    - cron: "30 18 * * *"
+
+permissions: {}
+
+concurrency:
+  group: bump-orca-ide-desktop
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      - name: Set up git
+        id: git_setup
+        uses: Homebrew/actions/git-user-config@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      - name: Bump to the latest stable Orca IDE release
+        env:
+          FORMULA: orca-ide-desktop
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
+          HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}
+          TAP_NAME: ${{ steps.set-up-homebrew.outputs.tap-name }}
+        run: |
+          formula_file="Formula/$FORMULA.rb"
+          release_json="$(gh api repos/stablyai/orca/releases/latest)"
+
+          if [[ "$(jq --raw-output '.draft, .prerelease' <<<"$release_json" | tr '\n' ' ')" != "false false " ]]; then
+            echo "The latest Orca release is a draft or prerelease; skipping."
+            exit 0
+          fi
+          if [[ "$(jq --raw-output '.tag_name' <<<"$release_json")" != v* ]]; then
+            echo "The latest Orca release has an unexpected tag." >&2
+            exit 1
+          fi
+
+          asset_json="$(jq --raw-output \
+            '[.assets[] | select(.name | test("^orca-ide_[0-9.]+_amd64\\.deb$"))][0] // empty' \
+            <<<"$release_json")"
+          if [[ -z "$asset_json" ]]; then
+            echo "No amd64 Orca IDE .deb asset in the latest release." >&2
+            exit 1
+          fi
+          asset_url="$(jq --raw-output '.browser_download_url' <<<"$asset_json")"
+          asset_name="$(jq --raw-output '.name' <<<"$asset_json")"
+          expected_sha="$(jq --raw-output '.digest | ltrimstr("sha256:")' <<<"$asset_json")"
+          if [[ ! "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "The Orca IDE .deb asset has no valid SHA-256 digest." >&2
+            exit 1
+          fi
+
+          latest_version="${asset_name#orca-ide_}"
+          latest_version="${latest_version%_amd64.deb}"
+          if [[ "$(jq --raw-output '.tag_name' <<<"$release_json")" != "v$latest_version" ]]; then
+            echo "The Orca IDE .deb version does not match the release tag." >&2
+            exit 1
+          fi
+
+          current_version="$(sed -nE \
+            's|.*/orca-ide_([^/_]+)_amd64\.deb.*|\1|p' "$formula_file")"
+          if [[ -z "$current_version" ]]; then
+            echo "Unable to read the pinned version from $formula_file" >&2
+            exit 1
+          fi
+          if [[ "$current_version" == "$latest_version" ]]; then
+            echo "$FORMULA is already on Orca IDE $latest_version"
+            exit 0
+          fi
+
+          branch="bump-$FORMULA-$latest_version"
+          if [[ "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" \
+            --state open --json number --limit 1 --jq 'length')" != "0" ]]; then
+            echo "A pull request already exists for $FORMULA $latest_version"
+            exit 0
+          fi
+
+          # No --version: the version is inferred from the new URL, and forcing
+          # it would add a `version` stanza that `brew audit` rejects as
+          # redundant.
+          brew bump-formula-pr "$TAP_NAME/$FORMULA" \
+            --write-only \
+            --url="$asset_url" \
+            --no-audit
+
+          # Verify the computed checksum against the GitHub release digest
+          # before committing anything.
+          actual_sha="$(sed -nE 's|^  sha256 "([0-9a-f]{64})"$|\1|p' "$formula_file")"
+          if [[ "$actual_sha" != "$expected_sha" ]]; then
+            echo "Checksum mismatch for $asset_name: $actual_sha != $expected_sha" >&2
+            exit 1
+          fi
+
+          git switch --create "$branch"
+          git add "$formula_file"
+          git commit --message="Update $FORMULA to $latest_version"
+          gh auth setup-git
+          git push --set-upstream origin "$branch"
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$branch" \
+            --title="$FORMULA $latest_version" \
+            --body="Created by the orca-ide-desktop autobump workflow.
+
+          \`stablyai/orca\` $current_version -> $latest_version
+          (stable GitHub release, amd64 .deb repackaged by the formula;
+          checksum recomputed by \`brew bump-formula-pr\` and checked against
+          the release asset digest)."
