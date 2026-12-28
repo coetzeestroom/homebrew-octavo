@@ -36,7 +36,7 @@ class HermesDashboard < Formula
       #!/usr/bin/env bash
       set -euo pipefail
       HERMES_HOME="${HERMES_HOME:-${HOME}/.hermes}"
-      exec "${HERMES_HOME}/hermes-agent/venv/bin/hermes" dashboard \
+      exec "#{formula_opt_bin("hermes-agent")}/hermes" dashboard \
         --port "${HERMES_DASHBOARD_PORT:-9119}" --host 127.0.0.1 \
         --no-open --insecure
     SH
@@ -63,16 +63,12 @@ class HermesDashboard < Formula
 
   service do
     hermes_home = "#{Dir.home}/.hermes"
-    hermes_venv = "#{hermes_home}/hermes-agent/venv"
-    dash_path = "#{hermes_venv}/bin:#{hermes_home}/hermes-agent/node_modules/.bin" \
-                ":#{hermes_home}/node/bin:#{Dir.home}/.local/bin:#{std_service_path_env}"
     run ["#{opt_libexec}/hermes-dashboard-serve"]
     run_type :immediate
     keep_alive true
     working_dir hermes_home
     environment_variables(
-      PATH:        dash_path,
-      VIRTUAL_ENV: hermes_venv,
+      PATH:        "#{formula_opt_bin("hermes-agent")}:#{std_service_path_env}",
       HERMES_HOME: hermes_home,
     )
     log_path var/"log/hermes-dashboard.log"
