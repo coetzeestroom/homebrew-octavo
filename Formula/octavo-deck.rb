@@ -6,7 +6,7 @@ class OctavoDeck < Formula
   # formulae in this tap, pinned to a tap commit whose tarball checksum
   # stays valid forever.
   url "https://github.com/coetzeestroom/homebrew-octavo/archive/ad10fdeaa83c504077439629f60fc661d16de2c3.tar.gz"
-  version "0.1.0"
+  version "0.2.0"
   sha256 "6fd3c333486597929a9ce65438ffdd8e60c6a72da3f7191916bfb10a364a75d3"
   license "MIT"
 
@@ -56,7 +56,7 @@ class OctavoDeck < Formula
       from pathlib import Path
       from urllib.parse import parse_qs, unquote, urlparse
 
-      VERSION = "0.1.0"
+      VERSION = "0.2.0"
       DEFAULT_HOST = "127.0.0.1"
       DEFAULT_PORT = 64700
       TOKEN = secrets.token_urlsafe(32)
@@ -138,6 +138,14 @@ class OctavoDeck < Formula
               "service": "omnirouter", "health": "/",
               "auth": "none",
               "logs": ["var/log/omnirouter.log", "var/log/omnirouter.err"],
+          },
+          {
+              "id": "orca-server", "title": "Orca Server",
+              "description": "Headless Orca runtime for paired clients.",
+              "glyph": "Or", "port": 6768,
+              "port_env": "ORCA_SERVER_PORT", "service": "orca-server",
+              "health": "/", "auth": "none", "open": False,
+              "logs": ["var/log/orca-server.log", "var/log/orca-server.err"],
           },
           {
               "id": "herdr-service", "title": "Herdr WebUI",
@@ -598,11 +606,15 @@ class OctavoDeck < Formula
           const glyph = app.glyph || (app.title || app.id || "?").charAt(0);
           top.appendChild(el("div", "tile", glyph));
           const h2 = el("h2");
-          const link = el("a", null, app.title);
-          link.href = openHref(app);
-          link.target = "_blank";
-          link.rel = "noopener";
-          h2.appendChild(link);
+          if (app.open === false) {
+            h2.textContent = app.title;
+          } else {
+            const link = el("a", null, app.title);
+            link.href = openHref(app);
+            link.target = "_blank";
+            link.rel = "noopener";
+            h2.appendChild(link);
+          }
           top.appendChild(h2);
           const dot = el("span", "dot");
           dot.id = "dot-" + app.id;
@@ -635,11 +647,14 @@ class OctavoDeck < Formula
           svcLine.appendChild(svcState);
           card.appendChild(svcLine);
           const actions = el("div", "actions");
-          const open = el("a", "open");
-          open.textContent = "Open ↗";
-          open.href = openHref(app);
-          open.target = "_blank";
-          open.rel = "noopener";
+          if (app.open !== false) {
+            const open = el("a", "open");
+            open.textContent = "Open ↗";
+            open.href = openHref(app);
+            open.target = "_blank";
+            open.rel = "noopener";
+            actions.appendChild(open);
+          }
           const btn = (label, verb) => {
             const b = el("button", null, label);
             b.type = "button";
@@ -649,7 +664,7 @@ class OctavoDeck < Formula
           const logBtn = el("button", null, "Logs");
           logBtn.type = "button";
           logBtn.addEventListener("click", () => showLogs(app));
-          actions.append(open, btn("Start", "start"), btn("Stop", "stop"),
+          actions.append(btn("Start", "start"), btn("Stop", "stop"),
             btn("Restart", "restart"), logBtn);
           card.appendChild(actions);
           grid.appendChild(card);
@@ -905,6 +920,9 @@ class OctavoDeck < Formula
               if app is None:
                   self.send_text(404, "Unknown app: {}\n".format(app_id))
                   return
+              if app.get("open") is False:
+                  self.send_text(404, "This service has no browser UI.\n")
+                  return
               if app.get("auth") in ("dsh-token-log", "token-log"):
                   token_url = latest_token_url(app)
                   if token_url:
@@ -1117,6 +1135,7 @@ class OctavoDeck < Formula
     port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
     prefix = testpath/"fake-prefix"
     (prefix/"opt/fakeapp/share/octavo-deck").mkpath
+    (prefix/"opt/fakebackend/share/octavo-deck").mkpath
     (prefix/"opt/octavo-deck").mkpath
     (prefix/"var/log").mkpath
     (testpath/"home").mkpath
@@ -1139,6 +1158,15 @@ class OctavoDeck < Formula
     }
     (prefix/"opt/fakeapp/share/octavo-deck/fakeapp.json")
       .write JSON.generate(fake_app)
+    fake_backend = {
+      "id"      => "fakebackend",
+      "title"   => "Fake Backend",
+      "port"    => 9_998,
+      "service" => "fakebackend",
+      "open"    => false,
+    }
+    (prefix/"opt/fakebackend/share/octavo-deck/fakebackend.json")
+      .write JSON.generate(fake_backend)
     (prefix/"var/log/fakeapp.log")
       .write "boot http://127.0.0.1:9999/?token=abc123 done\n"
 
@@ -1173,13 +1201,17 @@ class OctavoDeck < Formula
       apps = JSON.parse(Net::HTTP.get(URI("#{base}/api/apps"), headers))
       ids = apps["apps"].map { |app| app["id"] }
       assert_includes ids, "fakeapp"
+      assert_includes ids, "fakebackend"
       assert_includes ids, "octavo-deck"
       fake_view = apps["apps"].find { |app| app["id"] == "fakeapp" }
       assert_equal 8_888, fake_view["port"]
+      backend_view = apps["apps"].find { |app| app["id"] == "fakebackend" }
+      assert_equal false, backend_view["open"]
 
       go = Net::HTTP.get_response(URI("#{base}/go/fakeapp"))
       assert_equal "302", go.code
       assert_equal "http://127.0.0.1:9999/?token=abc123", go["location"]
+      assert_equal "404", Net::HTTP.get_response(URI("#{base}/go/fakebackend")).code
 
       logs = JSON.parse(Net::HTTP.get(URI("#{base}/api/logs/fakeapp"), headers))
       assert_match "token=abc123", logs["files"].first["lines"].join("\n")

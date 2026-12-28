@@ -36,12 +36,15 @@ Every formula in `Formula/` is listed below with an example install command. Run
 | `hermes-workspace` | Hermes Workspace SSR server as a background service | [outsourc-e/hermes-workspace](https://github.com/outsourc-e/hermes-workspace) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/hermes-workspace` |
 | `deepseek-harness` | DeepSeek Harness `dsh web` UI as a background service | [@deepseek-ai/dsh](https://www.npmjs.com/package/@deepseek-ai/dsh) | npm `latest` tag — dedicated bump workflow | `brew install coetzeestroom/octavo/deepseek-harness` |
 | `omnirouter` | OmniRouter gateway binary as a background service | [Godde3s/omnirouter](https://github.com/Godde3s/omnirouter) | Release assets — dedicated bump workflow | `brew install coetzeestroom/octavo/omnirouter` |
+| `orca-server` | Headless Orca runtime for paired clients, Linux x86-64 and ARM64 | [stablyai/orca](https://github.com/stablyai/orca) | Server release assets — dedicated bump workflow | `brew install coetzeestroom/octavo/orca-server` |
 
 After installing a shell framework, follow its caveats (`brew info coetzeestroom/octavo/<formula>`) to wire it into your shell config. Webapps are started with `brew services start <formula>`; each runs on its upstream default port (overridable via `~/.homebrew/services/<formula>.env` — see the caveats) and registers itself on Octavo Deck.
 
 ### Octavo Deck (landing page)
 
 There are no more Pake desktop windows in this tap. Install and start `octavo-deck`, then open http://127.0.0.1:64700 (or run `octavo-deck`, or pick it in your app menu): every installed webapp appears as a card showing its effective port, whether it responds, its brew-service state, plus Start/Stop/Restart buttons and a log viewer. DeepSeek Harness cards go through the Deck's token redirect, because `dsh web` requires a per-launch `?token=` URL (plain `/` returns 401). Design and registry convention: [`octavo-deck.md`](octavo-deck.md).
+
+The Deck also shows `orca-server` as a service card without an Open link: the server-only package has no browser UI and is used through a paired Orca client.
 
 The old `*-desktop` names (`aoe-desktop`, `ccr-desktop`, `deepseek-harness-desktop`, `herdr-desktop`, `hermes-webui-desktop`, `hermes-workspace-desktop`, `omnirouter-desktop`) are deprecated shims: upgrading one installs its service replacement, after which you can `brew uninstall` the shim. The replacements are `aoe-dashboard`, `ccr-service`, `deepseek-harness`, `herdr-service`, `hermes-webui`, `hermes-workspace` and `omnirouter` respectively.
 
@@ -83,6 +86,9 @@ brew install coetzeestroom/octavo/deepseek-harness
 brew services start deepseek-harness              # http://127.0.0.1:3080 (open via Octavo Deck: token redirect)
 brew install coetzeestroom/octavo/omnirouter
 brew services start omnirouter                    # http://127.0.0.1:7002
+brew install coetzeestroom/octavo/orca-server
+brew services start orca-server                   # WebSocket runtime on 127.0.0.1:6768
+"$(brew --prefix orca-server)/bin/orca-ide" pair --address 127.0.0.1  # pairing link
 brew tap alecuba16/tap                            # upstream herdr-webui formula (dependency of herdr-service)
 brew trust alecuba16/tap                          # brew 6+ refuses untrusted taps
 brew install coetzeestroom/octavo/herdr-service
@@ -92,6 +98,14 @@ brew services start herdr-service                 # http://127.0.0.1:8787 (overr
 brew install coetzeestroom/octavo/kilo-desktop    && kilo-desktop
 brew install coetzeestroom/octavo/freebuff-desktop && freebuff-desktop
 ```
+
+### Running Orca Server
+
+`orca-server` installs Orca's server-only Linux bundle, including its own Node runtime; it does not install the desktop app or browser client. It needs glibc 2.28 or newer. Install and authenticate any agent CLIs on the server itself. Use a paired Orca client to work with it; the pairing link grants access and should be kept private.
+
+The service binds only to loopback and uses port 6768. Set `ORCA_SERVER_PORT=<port>` in `~/.homebrew/services/orca-server.env` and restart the service to change it. For a client on another machine, use an SSH tunnel or a private authenticated connection; pass the address the client can reach to `orca-ide pair --address`. See [Orca's remote server documentation](https://orca.dev/docs/remote-servers).
+
+The service uses Orca's supervisor to preserve terminal sessions. On Linux x86-64, a paired client can update the active runtime independently of Homebrew; the tap's scheduled bump keeps the Homebrew formula current, and `brew upgrade orca-server` updates the installed package.
 
 ### Installing and running Kilo Desktop
 
