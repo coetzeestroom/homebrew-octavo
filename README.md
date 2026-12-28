@@ -7,7 +7,6 @@ A Homebrew tap — a small cellar of formulae and casks, brewed in octavo (eight
 ```bash
 brew tap coetzeestroom/homebrew-octavo
 brew trust coetzeestroom/octavo   # brew 6+ refuses untrusted taps; do this once
-brew install oh-my-bash
 ```
 
 ## Layout
@@ -24,8 +23,6 @@ Every formula in `Formula/` is listed below with an example install command. Run
 
 | Formula | Description | Upstream | Versioning | Install |
 |---|---|---|---|---|
-| `oh-my-bash` | Bash framework: themes, plugins, aliases, completions | [ohmybash/oh-my-bash](https://github.com/ohmybash/oh-my-bash) | Untagged — pinned commit, date version, `livecheck` skipped | `brew install coetzeestroom/octavo/oh-my-bash` |
-| `oh-my-zsh` | Zsh framework: themes, plugins, completions | [ohmyzsh/ohmyzsh](https://github.com/ohmyzsh/ohmyzsh) | Untagged — pinned commit, date version, `livecheck` skipped | `brew install coetzeestroom/octavo/oh-my-zsh` |
 | `oh-my-fish` | Fish framework: packages, themes, `omf` CLI | [oh-my-fish/oh-my-fish](https://github.com/oh-my-fish/oh-my-fish) | Tagged — tracks upstream releases (v8) | `brew install coetzeestroom/octavo/oh-my-fish` |
 | `octavo-deck` | Landing page (`brew services`): every webapp below as a card, with live status, start/stop and log viewing | this tap | Manual — version bumped in the formula | `brew install coetzeestroom/octavo/octavo-deck` |
 | `hermes-dashboard` | `brew services` wrapper for the Hermes Agent web dashboard | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | Tagged — tracks upstream releases | `brew install coetzeestroom/octavo/hermes-dashboard` |
@@ -65,8 +62,6 @@ brew tap coetzeestroom/homebrew-octavo
 brew trust coetzeestroom/octavo
 
 # Shell frameworks — then follow the caveats to hook into your shell
-brew install coetzeestroom/octavo/oh-my-bash      # add OSH + source to ~/.bashrc
-brew install coetzeestroom/octavo/oh-my-zsh       # add ZSH + source to ~/.zshrc
 brew install coetzeestroom/octavo/oh-my-fish      # add OMF_PATH + source to config.fish
 
 # Webapp services — start/stop with brew services (upstream default ports)

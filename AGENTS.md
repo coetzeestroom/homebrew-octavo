@@ -28,7 +28,6 @@ Framework caveats name the shell config (.zshrc, .bashrc or config.fish), give e
 
 Versioning:
 
-- oh-my-zsh and oh-my-bash are untagged: use a default-branch commit, version by commit date (YYYY-MM-DD), skip livecheck, and update hash/date together. Autobump uses --bump-synced. Commit message: Update {formula} to {abbreviated commit} ({date}).
 - oh-my-fish, hermes-dashboard, ccr-service, aoe-dashboard, hermes-webui and hermes-workspace follow upstream tags.
 - deepseek-harness exactly tracks npm latest for @deepseek-ai/dsh. Use https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-{version}.tgz, JSON livecheck at registry.npmjs.org/@deepseek-ai/dsh/latest, and its dedicated bump workflow.
 - omnirouter and herdr-service use versioned release-asset tarballs, so retain dedicated bump workflows.
