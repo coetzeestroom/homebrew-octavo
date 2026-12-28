@@ -6,9 +6,13 @@ on:
       - main
     paths:
       - Formula/octavo-deck.rb
+      - scripts/test_octavo_deck_render.js
+      - .github/workflows/test-octavo-deck.yml
   pull_request:
     paths:
       - Formula/octavo-deck.rb
+      - scripts/test_octavo_deck_render.js
+      - .github/workflows/test-octavo-deck.yml
   workflow_dispatch:
 
 permissions: {}
@@ -39,6 +43,9 @@ jobs:
 
       - name: Style check
         run: brew style coetzeestroom/octavo/octavo-deck
+
+      - name: Test service card rendering
+        run: node scripts/test_octavo_deck_render.js
 
       - name: New-formula audit
         run: brew audit --new coetzeestroom/octavo/octavo-deck

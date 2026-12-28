@@ -1,0 +1,81 @@
+name: bump orca-server
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/bump-orca-server.yml
+      - scripts/update_orca_server.py
+  schedule:
+    - cron: "10 18 * * *"
+
+permissions: {}
+
+concurrency:
+  group: bump-orca-server
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out tap
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up git
+        id: git_setup
+        uses: Homebrew/actions/git-user-config@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      - name: Verify and update both Orca server archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/stablyai/orca/releases/latest > "$RUNNER_TEMP/orca-release.json"
+          python3 scripts/update_orca_server.py Formula/orca-server.rb "$RUNNER_TEMP/orca-release.json"
+
+      - name: Open bump pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: ${{ steps.git_setup.outputs.name }}
+          GIT_AUTHOR_EMAIL: ${{ steps.git_setup.outputs.email }}
+          GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
+          GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}
+        run: |
+          if git diff --quiet -- Formula/orca-server.rb; then
+            echo "Orca server is already current."
+            exit 0
+          fi
+          version="$(jq -r '.tag_name | ltrimstr("v")' "$RUNNER_TEMP/orca-release.json")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unable to read the updated Orca version" >&2
+            exit 1
+          fi
+          branch="bump-orca-server-$version"
+          if [[ "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" \
+            --state open --json number --limit 1 --jq 'length')" != "0" ]]; then
+            echo "A pull request already exists for Orca server $version"
+            exit 0
+          fi
+          git switch --create "$branch"
+          git add Formula/orca-server.rb
+          git commit --message="Update orca-server to $version"
+          gh auth setup-git
+          # Recover a branch pushed by an earlier run that failed before PR creation.
+          if gh api --silent "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+          fi
+          git push --set-upstream origin "$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title="orca-server $version" \
+            --body="Updates Orca's server-only manifest and verified Linux x86-64 and ARM64 archives to $version."

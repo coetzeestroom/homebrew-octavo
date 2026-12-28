@@ -19,6 +19,9 @@ Replaces the Pake/Tauri desktop wrappers (`deepseek-harness-desktop`,
 This document is the contract. `AGENTS.md` carries the short version plus
 tap-specific gotchas; keep both in step when the convention changes.
 
+The registry also includes headless services such as `orca-server`. Their
+cards show the port, status, controls and logs without offering a browser UI.
+
 ## 1. The two webapp formula shapes
 
 - **Type 2 — binary already packaged upstream.** The formula installs only a
@@ -70,6 +73,7 @@ checked-free tap-chosen 7001/7002).
 | `hermes-workspace` | 3000 | `HERMES_WORKSPACE_PORT` |
 | `deepseek-harness` | 3080 | `DSH_WEB_PORT` |
 | `omnirouter` | 7002 (tap-chosen; upstream 8080) | `OMNIROUTER_PORT` |
+| `orca-server` | 6768 | `ORCA_SERVER_PORT` |
 | `herdr-service` | 8787 | `HERDR_WEBUI_PORT` |
 
 ## 3. Registry convention
@@ -110,7 +114,9 @@ Deck loader, everything else has a sane fallback — ship them all anyway):
   overrides it (or `null`).
 - `service` — the brew service/formula name the Deck's buttons drive.
 - `health` — path probed for the status dot (`/health` where upstream has
-  one, else `/`; any HTTP response counts as responding).
+  one, else `/`; any HTTP response counts as responding, with a TCP fallback).
+- `open` — optional boolean; `false` omits the Open button and title link for
+  services without a browser UI. `/go/<id>` also returns 404 for them.
 - `auth` — `"none"`, or `"dsh-token-log"` / `"token-log"` for
   token-redirect apps (§5; the two names are the same mechanism, kept
   distinct only to show which upstream minted the token).
@@ -123,6 +129,12 @@ Deck loader, everything else has a sane fallback — ship them all anyway):
 Every webapp formula's `test do` parses its registry file back and asserts
 `id`, `port` and `port_env`, so the entry can't silently drift from the
 service definition.
+
+`orca-server` is a headless WebSocket runtime; its `/` returns 404, which
+still shows as responding. `open: false` prevents the Deck from presenting
+that endpoint as a web UI. The service explicitly passes `--port` because
+Orca can otherwise select a different port when 6768 is occupied. Pair a
+separate client using `orca-ide pair`; the service does not log pairing links.
 
 ## 4. Deck server
 
