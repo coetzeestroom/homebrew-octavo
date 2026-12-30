@@ -1,8 +1,8 @@
 class OrcaServer < Formula
   desc "Headless Orca server for paired clients"
   homepage "https://github.com/stablyai/orca"
-  url "https://github.com/stablyai/orca/releases/download/v1.4.327/orca-server-sha256sums.txt"
-  sha256 "55d632d02befd4e7d4de93dfc9edaad0858cb6851ddff503d6ff7ce84185c342"
+  url "https://github.com/stablyai/orca/releases/download/v1.4.328/orca-server-sha256sums.txt"
+  sha256 "1a84f2e9a5b5d2e766a361a40c4488ccc7094befcab019f4c0dadafb60aff49d"
   license "MIT"
 
   livecheck do
@@ -17,13 +17,13 @@ class OrcaServer < Formula
   # architecture-specific URLs, so each machine fetches only its own payload.
   resource "server" do
     on_arm do
-      url "https://github.com/stablyai/orca/releases/download/v1.4.327/orca-server-linux-arm64.tar.gz"
-      sha256 "0b3a1bc709596e1cf2fcb34854b3fb2509b03a0cdf76bf7cd5e7314c5cfa530b"
+      url "https://github.com/stablyai/orca/releases/download/v1.4.328/orca-server-linux-arm64.tar.gz"
+      sha256 "444c006207cad6147a6010317c1e94015b56283b70514b5c63f76e8b376b0d95"
     end
 
     on_intel do
-      url "https://github.com/stablyai/orca/releases/download/v1.4.327/orca-server-linux-x64.tar.gz"
-      sha256 "cf2a0f3e9558d408edea9c9b92b0e8057b7c352d1dd7e137cd211e037c028dd7"
+      url "https://github.com/stablyai/orca/releases/download/v1.4.328/orca-server-linux-x64.tar.gz"
+      sha256 "44e69c82941aac93f6ccbf0424425af09b1ed18eddeb22a29a41be8edfbd159a"
     end
   end
 
