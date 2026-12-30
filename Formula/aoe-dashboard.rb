@@ -1,8 +1,8 @@
 class AoeDashboard < Formula
   desc "Web dashboard service for Agent of Empires"
   homepage "https://github.com/agent-of-empires/agent-of-empires"
-  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v1.31.0.tar.gz"
-  sha256 "8ab18693f004c6562d2bd80181169510cccd7b6e6a15bbfdd8cd7ccd49042791"
+  url "https://github.com/agent-of-empires/agent-of-empires/archive/refs/tags/v1.32.0.tar.gz"
+  sha256 "b8aa3c0e832b2b1ac59f8cf38d542aab2e986d6fb2b9ef0758e28df50dc92cce"
   license "MIT"
 
   livecheck do
