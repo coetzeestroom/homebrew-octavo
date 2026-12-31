@@ -1,8 +1,8 @@
 class KiloDesktop < Formula
   desc "AI coding agent and interactive data science desktop app"
   homepage "https://kilo.ai"
-  url "https://github.com/Kilo-Org/kilo-desktop/releases/download/v1.0.3/kilo-desktop_1.0.3_amd64.deb"
-  sha256 "a793e70c29d0aaaed2226244456d108a879028b9e6e10cf3acd0ef5620046558"
+  url "https://github.com/Kilo-Org/kilo-desktop/releases/download/v1.0.4/kilo-desktop_1.0.4_amd64.deb"
+  sha256 "c05f46c0f546a01df52f4b4fa1de08a38ac9d8ea7a6b9fc548c803b709e310e0"
   # OCVSAL 1.0 is source-available but not an SPDX identifier.
   license :cannot_represent
 
