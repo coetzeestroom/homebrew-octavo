@@ -1,8 +1,8 @@
 class OrcaIdeDesktop < Formula
   desc "Orca IDE for parallel agentic development"
   homepage "https://github.com/stablyai/orca"
-  url "https://github.com/stablyai/orca/releases/download/v1.4.328/orca-ide_1.4.328_amd64.deb"
-  sha256 "b51c933fc5cf390a9c09bf60f6c7333188e9b01584a3dab59ebe940e958beafd"
+  url "https://github.com/stablyai/orca/releases/download/v1.4.329/orca-ide_1.4.329_amd64.deb"
+  sha256 "ca5a2e44e23787ea479b81019942a16c2b41612802c9f63fcf0b38f29c807d3a"
   license "MIT"
 
   # Orca publishes stable v<version> releases with `orca-ide_<version>_amd64.deb`
